@@ -237,5 +237,9 @@ int ConfirmationID_Generate(const char *installationID, char confirmationIDOut[U
     if (!installationID || !confirmationIDOut) {
         return UMSKT_CONFID_ERR_TOO_SHORT;
     }
-    return ConfirmationID::Generate(installationID, confirmationIDOut, mode, productID, overrideVersion != 0);
+    if (!ConfirmationID::isValidMode(mode)) {
+        return UMSKT_CONFID_ERR_UNKNOWN_VERSION;
+    }
+    return ConfirmationID::Generate(installationID, confirmationIDOut, (ConfidMode)mode, productID,
+                                    overrideVersion != 0);
 }

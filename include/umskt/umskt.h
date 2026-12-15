@@ -222,7 +222,7 @@ UMSKT_API int PIDGEN2_Generate(const PIDGEN2_KeyInfo *info, char keyOut[UMSKT_PI
  *
  * @param installationID Installation ID. Dashes and spaces are permitted.
  * @param confirmationIDOut Receives the confirmation ID: UMSKT_CONFID_BUFFER_SIZE bytes.
- * @param mode Product family: one of the UMSKT_CONFID_MODE_ values.
+ * @param mode Product family: one of the UMSKT_CONFID_MODE_ values. Other values give UMSKT_CONFID_ERR_UNKNOWN_VERSION.
  * @param productID Product ID, for UMSKT_CONFID_MODE_OFFICE_2K3 and
  *                  UMSKT_CONFID_MODE_OFFICE_2K7. Else NULL.
  * @param overrideVersion 1 to skip the version check of the installation ID, else 0.

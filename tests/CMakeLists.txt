@@ -42,6 +42,9 @@ add_executable(umskt_tests
     test_confid.cpp
 )
 target_link_libraries(umskt_tests PRIVATE umskt_core GTest::gtest_main)
+# test_confid.cpp runs two threads at the same time.
+find_package(Threads REQUIRED)
+target_link_libraries(umskt_tests PRIVATE Threads::Threads)
 target_include_directories(umskt_tests PRIVATE "${CMAKE_SOURCE_DIR}/src")
 gtest_discover_tests(umskt_tests DISCOVERY_TIMEOUT 60 DISCOVERY_MODE PRE_TEST)
 

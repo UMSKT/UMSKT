@@ -27,7 +27,7 @@ int run_confirmation(Options *options) {
         strncpy(instid, options->instid, sizeof(instid) - 1);
         instid[sizeof(instid) - 1] = 0;
     }
-    err = ConfirmationID::Generate(instid, confirmation_id, options->activationMode, options->productid, options->overrideVersion != 0);
+    err = ConfirmationID::Generate(instid, confirmation_id, (ConfidMode)options->activationMode, options->productid, options->overrideVersion != 0);
     switch (err) {
     case ERR_TOO_SHORT:
         out_text("ERROR: Installation ID is too short.\n");

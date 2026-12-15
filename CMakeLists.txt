@@ -53,7 +53,7 @@ if (WIN32 AND NOT MSVC)
     set(UMSKT_EXE_WINDOWS_EXTRA src/windows/umskt.rc)
 endif()
 
-SET(CMAKE_CXX_STANDARD 17)
+SET(CMAKE_CXX_STANDARD 20)
 SET(CMAKE_OSX_SYSROOT "macosx" CACHE PATH "macOS SDK path")
 
 OPTION(BUILD_SHARED_LIBS "Build internal libraries as dynamic" OFF)
@@ -170,6 +170,7 @@ set(UMSKT_LIB_SOURCES
     src/libumskt/pidgen3/key.cpp
     src/libumskt/pidgen3/util.cpp
     src/libumskt/confid/confid.cpp
+    src/libumskt/confid/confid_math.cpp
     src/libumskt/pidgen2/PIDGEN2.cpp
     src/libumskt/debugoutput.cpp
 )
