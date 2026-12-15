@@ -201,7 +201,7 @@ public:
      * @param length Number of bytes.
      * @return The number.
      */
-    static BigNum fromBytesBE(const uint8_t *bytes, int length);
+    static BigNum fromBytesBE(const u8 *bytes, int length);
 
     /**
      * Read an unsigned number with the least significant byte first.
@@ -210,7 +210,7 @@ public:
      * @param length Number of bytes.
      * @return The number.
      */
-    static BigNum fromBytesLE(const uint8_t *bytes, int length);
+    static BigNum fromBytesLE(const u8 *bytes, int length);
 
     /**
      * Make a number from a 64-bit unsigned integer.
@@ -221,7 +221,7 @@ public:
      * @param value The value.
      * @return The number.
      */
-    static BigNum fromUint64(uint64_t value);
+    static BigNum fromUint64(u64 value);
 
     /**
      * Make a random number from the random source of UMSKT.
@@ -276,7 +276,7 @@ public:
      * @param length Size of the output buffer.
      * @return false if the value does not fit.
      */
-    bool toBytesLE(uint8_t *out, int length) const;
+    bool toBytesLE(u8 *out, int length) const;
 
     /**
      * Write the value with the most significant byte first, with no
@@ -285,7 +285,7 @@ public:
      * @param out Output buffer of at least numBytes() bytes.
      * @return Number of bytes written.
      */
-    int toBytesBE(uint8_t *out) const;
+    int toBytesBE(u8 *out) const;
 
     /**
      * Write the value as decimal digits.
@@ -301,7 +301,7 @@ public:
      *
      * @return The low 64 bits.
      */
-    uint64_t low64() const;
+    u64 low64() const;
 
     /**
      * Add a word to the value.
@@ -577,7 +577,7 @@ public:
      * @param length Length of the message in bytes.
      * @param digest Receives the digest of kDigestLength bytes.
      */
-    static void digest(const uint8_t *data, size_t length, uint8_t *digest);
+    static void digest(const u8 *data, size_t length, u8 *digest);
 };
 
 /**
@@ -592,7 +592,7 @@ public:
      * @param length Number of bytes.
      * @return false on error.
      */
-    static bool bytes(uint8_t *out, int length);
+    static bool bytes(u8 *out, int length);
 };
 
 } // namespace umskt

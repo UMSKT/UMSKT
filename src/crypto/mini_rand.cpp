@@ -25,7 +25,7 @@
 #include <time.h>
 #endif
 
-static uint32_t rng_state[4] = {0xA3C59AC3u, 0x6F372C1Du, 0x19E8B2A5u, 0xC0FFEE11u};
+static u32 rng_state[4] = {0xA3C59AC3u, 0x6F372C1Du, 0x19E8B2A5u, 0xC0FFEE11u};
 static int rng_ready = 0;
 
 /**
@@ -36,9 +36,9 @@ static int rng_ready = 0;
  *
  * @return The next 32-bit output.
  */
-static uint32_t rng_step(void) {
-    uint32_t t = rng_state[3];
-    uint32_t s = rng_state[0];
+static u32 rng_step(void) {
+    u32 t = rng_state[3];
+    u32 s = rng_state[0];
     rng_state[3] = rng_state[2];
     rng_state[2] = rng_state[1];
     rng_state[1] = s;
@@ -53,7 +53,7 @@ static uint32_t rng_step(void) {
  *
  * @param extra The value to mix, for example a time or counter value.
  */
-static void rng_mix(uint32_t extra) {
+static void rng_mix(u32 extra) {
     rng_state[0] ^= extra;
     rng_state[1] ^= extra * 0x9E3779B9u;
     rng_step();
@@ -91,10 +91,10 @@ static void rng_stir(void) {
     QueryPerformanceCounter(&counter);
     GetSystemTime(&time);
     rng_mix(GetTickCount());
-    rng_mix((uint32_t)counter.LowPart);
-    rng_mix((uint32_t)counter.HighPart);
-    rng_mix(((uint32_t)time.wMilliseconds << 16) ^ ((uint32_t)time.wSecond << 8) ^ time.wMinute);
-    rng_mix(GetCurrentProcessId() ^ ((uint32_t)GetCurrentThreadId() << 16));
+    rng_mix((u32)counter.LowPart);
+    rng_mix((u32)counter.HighPart);
+    rng_mix(((u32)time.wMilliseconds << 16) ^ ((u32)time.wSecond << 8) ^ time.wMinute);
+    rng_mix(GetCurrentProcessId() ^ ((u32)GetCurrentThreadId() << 16));
 }
 
 /**
@@ -158,8 +158,8 @@ int RAND_bytes(unsigned char *buf, int num) {
 #else
 /** Mix time, counter and process values into the fallback generator. */
 static void rng_stir(void) {
-    rng_mix((uint32_t)time(NULL));
-    rng_mix((uint32_t)clock());
+    rng_mix((u32)time(NULL));
+    rng_mix((u32)clock());
 }
 
 int RAND_bytes(unsigned char *buf, int num) {

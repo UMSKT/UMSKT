@@ -43,8 +43,8 @@ TEST(Crypto, BigNumDecimal) {
  * Byte conversions in both orders, and the low 64 bits.
  */
 TEST(Crypto, BigNumBytes) {
-    const uint8_t le[9] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
-    uint8_t out[12];
+    const u8 le[9] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
+    u8 out[12];
     BigNum a = BigNum::fromBytesLE(le, 9);
     EXPECT_TRUE(a.numBytes() == 9);
     EXPECT_TRUE(a.low64() == 0x0807060504030201ULL);
@@ -188,10 +188,10 @@ TEST(Crypto, OwnedHandleMove) {
  * The SHA-1 digest of "abc" (FIPS 180-1).
  */
 TEST(Crypto, Sha1) {
-    static const uint8_t want[20] = {0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e,
+    static const u8 want[20] = {0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e,
                                      0x25, 0x71, 0x78, 0x50, 0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d};
-    uint8_t digest[umskt::Sha1::kDigestLength];
-    umskt::Sha1::digest((const uint8_t *)"abc", 3, digest);
+    u8 digest[umskt::Sha1::kDigestLength];
+    umskt::Sha1::digest((const u8 *)"abc", 3, digest);
     EXPECT_TRUE(memcmp(digest, want, 20) == 0);
 }
 

@@ -40,13 +40,13 @@ void PIDGEN3::BINK2002::Unpack(const RawKey &pRaw, Fields &f) {
     // log2(24^25) = 114.
 
     // Upgrade = Bit 0
-    f.upgrade = (BOOL)FIRSTNBITS(pRaw[0], 1);
+    f.upgrade = (bool)FIRSTNBITS(pRaw[0], 1);
 
     // Channel ID = Bits [1..10] -> 10 bits
-    f.channelID = (DWORD)NEXTSNBITS(pRaw[0], 10, 1);
+    f.channelID = (u32)NEXTSNBITS(pRaw[0], 10, 1);
 
     // Hash = Bits [11..41] -> 31 bits
-    f.hash = (DWORD)NEXTSNBITS(pRaw[0], 31, 11);
+    f.hash = (u32)NEXTSNBITS(pRaw[0], 31, 11);
 
     // Signature = Bits [42..103] -> 62 bits
     // The quad-word signature overlaps AuthInfo in bits 104 and 105,
@@ -54,7 +54,7 @@ void PIDGEN3::BINK2002::Unpack(const RawKey &pRaw, Fields &f) {
     f.signature = NEXTSNBITS(pRaw[1], 30, 10) << 32 | FIRSTNBITS(pRaw[1], 10) << 22 | NEXTSNBITS(pRaw[0], 22, 42);
 
     // AuthInfo = Bits [104..113] -> 10 bits
-    f.authInfo = (DWORD)NEXTSNBITS(pRaw[1], 10, 40);
+    f.authInfo = (u32)NEXTSNBITS(pRaw[1], 10, 40);
 
     f.serial = 0;
 }
@@ -64,8 +64,8 @@ void PIDGEN3::BINK2002::Unpack(const RawKey &pRaw, Fields &f) {
  */
 void PIDGEN3::BINK2002::Pack(RawKey &pRaw, const Fields &f) {
     // AuthInfo [113..104] <- Signature [103..42] <- Hash [41..11] <- Channel ID [10..1] <- Upgrade [0]
-    pRaw[0] = FIRSTNBITS(f.signature, 22) << 42 | (QWORD)f.hash << 11 |
-              (QWORD)f.channelID << 1 | (QWORD)(f.upgrade ? 1 : 0);
+    pRaw[0] = FIRSTNBITS(f.signature, 22) << 42 | (u64)f.hash << 11 |
+              (u64)f.channelID << 1 | (u64)(f.upgrade ? 1 : 0);
     pRaw[1] = FIRSTNBITS(f.authInfo, 10) << 40 | NEXTSNBITS(f.signature, 40, 22);
 }
 
@@ -75,7 +75,7 @@ void PIDGEN3::BINK2002::Pack(RawKey &pRaw, const Fields &f) {
  * @param f The fields.
  * @return channelID << 1 | upgrade.
  */
-static DWORD dataOf(const PIDGEN3::BINK2002::Fields &f) {
+static u32 dataOf(const PIDGEN3::BINK2002::Fields &f) {
     return f.channelID << 1 | (f.upgrade ? 1u : 0u);
 }
 
@@ -88,21 +88,21 @@ static DWORD dataOf(const PIDGEN3::BINK2002::Fields &f) {
  * @param pAuthInfo AuthInfo value.
  * @return The intermediate signature.
  */
-static QWORD intermediateSignature(DWORD pData, DWORD pHash, DWORD pAuthInfo) {
-    BYTE msgDigest[SHA_DIGEST_LENGTH]{},
+static u64 intermediateSignature(u32 pData, u32 pHash, u32 pAuthInfo) {
+    u8 msgDigest[SHA_DIGEST_LENGTH]{},
          msgBuffer[11]{};
 
     msgBuffer[0x00] = 0x5D;
-    umskt::storeLE16(&msgBuffer[0x01], (WORD)pData);
+    umskt::storeLE16(&msgBuffer[0x01], (u16)pData);
     umskt::storeLE32(&msgBuffer[0x03], pHash);
-    umskt::storeLE16(&msgBuffer[0x07], (WORD)pAuthInfo);
+    umskt::storeLE16(&msgBuffer[0x07], (u16)pAuthInfo);
     msgBuffer[0x09] = 0x00;
     msgBuffer[0x0A] = 0x00;
 
     umskt::Sha1::digest(msgBuffer, 11, msgDigest);
 
     // As the signature is only 62 bits long at most, we have to truncate it by
-    // shifting the high DWORD right 2 bits (per spec).
+    // shifting the high u32 right 2 bits (per spec).
     return NEXTSNBITS(BYDWORD(&msgDigest[4]), 30, 2) << 32 | BYDWORD(msgDigest);
 }
 
@@ -114,12 +114,12 @@ static QWORD intermediateSignature(DWORD pData, DWORD pHash, DWORD pAuthInfo) {
  * @param y Coordinate y of the point.
  * @param msgDigest Receives the digest.
  */
-static void hashPoint(DWORD pData, const umskt::BigNum &x, const umskt::BigNum &y,
-                      BYTE (&msgDigest)[SHA_DIGEST_LENGTH]) {
-    BYTE msgBuffer[SHA_MSG_LENGTH_2003]{};
+static void hashPoint(u32 pData, const umskt::BigNum &x, const umskt::BigNum &y,
+                      u8 (&msgDigest)[SHA_DIGEST_LENGTH]) {
+    u8 msgBuffer[SHA_MSG_LENGTH_2003]{};
 
     msgBuffer[0x00] = 0x79;
-    umskt::storeLE16(&msgBuffer[0x01], (WORD)pData);
+    umskt::storeLE16(&msgBuffer[0x01], (u16)pData);
     x.toBytesLE(&msgBuffer[3], FIELD_BYTES_2003);
     y.toBytesLE(&msgBuffer[3 + FIELD_BYTES_2003], FIELD_BYTES_2003);
 
@@ -132,7 +132,7 @@ static void hashPoint(DWORD pData, const umskt::BigNum &x, const umskt::BigNum &
  * @param msgDigest The digest.
  * @return The serial.
  */
-static DWORD serialOf(const BYTE (&msgDigest)[SHA_DIGEST_LENGTH]) {
+static u32 serialOf(const u8 (&msgDigest)[SHA_DIGEST_LENGTH]) {
     return (((BYDWORD(msgDigest + 4) >> 13) << 1) | (BYDWORD(msgDigest) >> 31)) & BITMASK(20);
 }
 
@@ -142,7 +142,7 @@ static DWORD serialOf(const BYTE (&msgDigest)[SHA_DIGEST_LENGTH]) {
  * @param msgDigest The digest.
  * @return The hash.
  */
-static DWORD hashOf(const BYTE (&msgDigest)[SHA_DIGEST_LENGTH]) {
+static u32 hashOf(const u8 (&msgDigest)[SHA_DIGEST_LENGTH]) {
     return BYDWORD(msgDigest) & BITMASK(31);
 }
 
@@ -161,7 +161,7 @@ bool PIDGEN3::BINK2002::verifyScalars(const Fields &f, umskt::BigNum &e, umskt::
  */
 bool PIDGEN3::BINK2002::checkPoint(Fields &f, const umskt::BigNum &x, const umskt::BigNum &y) {
     // compHash = SHA1(79 || Channel ID || p.x || p.y)
-    BYTE msgDigest[SHA_DIGEST_LENGTH]{};
+    u8 msgDigest[SHA_DIGEST_LENGTH]{};
     hashPoint(dataOf(f), x, y, msgDigest);
     f.serial = serialOf(msgDigest);
     return hashOf(msgDigest) == f.hash;
@@ -184,7 +184,7 @@ void PIDGEN3::BINK2002::describe(const Fields &f) {
  */
 bool PIDGEN3::BINK2002::Verify(
         const PIDGEN3::Curve &curve,
-           DWORD *pSerial,
+           u32 *pSerial,
             const char (&cdKey)[PK_LENGTH + NULL_TERMINATOR]
 ) {
     Fields f{};
@@ -212,15 +212,15 @@ bool PIDGEN3::BINK2002::Verify(
  */
 bool PIDGEN3::BINK2002::Generate(
         const PIDGEN3::Curve &curve,
-           DWORD pChannelID,
-           DWORD pAuthInfo,
-            BOOL pUpgrade,
-           DWORD serMin,
-           DWORD serMax,
+           u32 pChannelID,
+           u32 pAuthInfo,
+            bool pUpgrade,
+           u32 serMin,
+           u32 serMax,
             char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
 ) {
     Fields f{pUpgrade, pChannelID, 0, 0, pAuthInfo, 0};
-    const DWORD pData = dataOf(f);
+    const u32 pData = dataOf(f);
     umskt::BigNum c4, e, s;
 
     // The attempt step: hash R, check the serial range, solve the quadratic
@@ -228,7 +228,7 @@ bool PIDGEN3::BINK2002::Generate(
     return search(curve, f, pKey, [&](const umskt::BigNum &c, const umskt::BigNum &x,
                                       const umskt::BigNum &y, Fields &out) {
         // digest = SHA1(79 || Channel ID || R.x || R.y)
-        BYTE msgDigest[SHA_DIGEST_LENGTH]{};
+        u8 msgDigest[SHA_DIGEST_LENGTH]{};
         hashPoint(pData, x, y, msgDigest);
 
         // Derive serial value from byte digest and do bounds checks.
@@ -279,7 +279,7 @@ bool PIDGEN3::BINK2002::Generate(
         }
 
         // Low 64 bits only. The scalar is wider than this field, and the
-        // destination is an 8-byte QWORD. The signature can't be longer than
+        // destination is an 8-byte u64. The signature can't be longer than
         // 62 bits, else it overlaps the AuthInfo segment next to it.
         out.signature = s.low64();
         return (out.signature <= BITMASK(62) && !noSquare) ? Attempt::Accept : Attempt::Retry;

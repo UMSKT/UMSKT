@@ -220,8 +220,8 @@ TEST(ConfIDParams, FromDecimalMatchesFormerConstants) {
     using umskt::confid::ConfidParams;
     struct Expected {
         const TestActivation *act;
-        QWORD mod, nonResidue, f[6], recipLo, recipHi, mulLo, mulHi;
-        BYTE iidKey[4];
+        u64 mod, nonResidue, f[6], recipLo, recipHi, mulLo, mulHi;
+        u8 iidKey[4];
     };
     const Expected expected[] = {
         {&kActWindows, 0x16A6B036D7F2A79, 43,

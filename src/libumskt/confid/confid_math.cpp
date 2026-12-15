@@ -21,9 +21,9 @@ namespace umskt::confid {
  * @return false if the text is NULL, empty, has a character that is not a
  *         digit, or the value is 2^128 or more.
  */
-static bool parseDecimal128(const char *text, QWORD *lo, QWORD *hi) {
-    QWORD l = 0;
-    QWORD h = 0;
+static bool parseDecimal128(const char *text, u64 *lo, u64 *hi) {
+    u64 l = 0;
+    u64 h = 0;
     if (!text || !*text) {
         return false;
     }
@@ -32,10 +32,10 @@ static bool parseDecimal128(const char *text, QWORD *lo, QWORD *hi) {
             return false;
         }
         // (h:l) = (h:l) * 10 + digit
-        QWORD carry;
-        QWORD nl = mul128(l, 10, &carry);
-        QWORD hh;
-        QWORD nh = mul128(h, 10, &hh);
+        u64 carry;
+        u64 nl = mul128(l, 10, &carry);
+        u64 hh;
+        u64 nh = mul128(h, 10, &hh);
         if (hh) {
             return false;
         }
@@ -43,7 +43,7 @@ static bool parseDecimal128(const char *text, QWORD *lo, QWORD *hi) {
         if (nh < carry) {
             return false;
         }
-        QWORD digit = (QWORD)(*text - '0');
+        u64 digit = (u64)(*text - '0');
         l = nl + digit;
         if (l < digit) {
             nh++;
@@ -65,8 +65,8 @@ static bool parseDecimal128(const char *text, QWORD *lo, QWORD *hi) {
  * @param out Receives the value.
  * @return false if the text is not valid or the value is 2^64 or more.
  */
-static bool parseDecimal64(const char *text, QWORD *out) {
-    QWORD hi;
+static bool parseDecimal64(const char *text, u64 *out) {
+    u64 hi;
     return parseDecimal128(text, out, &hi) && hi == 0;
 }
 
@@ -76,7 +76,7 @@ static bool parseDecimal64(const char *text, QWORD *out) {
 bool ConfidParams::fromDecimal(const char *p, const char *const f[6], const char *priv, const char *iidKey,
                                ConfidParams &out) {
     ConfidParams r{};
-    QWORD key;
+    u64 key;
     if (!f || !parseDecimal64(p, &r.mod) || !parseDecimal128(priv, &r.mulLo, &r.mulHi) ||
         !parseDecimal64(iidKey, &key)) {
         return false;
@@ -95,16 +95,16 @@ bool ConfidParams::fromDecimal(const char *p, const char *const f[6], const char
     }
 
     // The key bytes are in big-endian order: 1791516372 = 0x6AC85ED4.
-    r.iidKey[0] = (BYTE)(key >> 24);
-    r.iidKey[1] = (BYTE)(key >> 16);
-    r.iidKey[2] = (BYTE)(key >> 8);
-    r.iidKey[3] = (BYTE)key;
+    r.iidKey[0] = (u8)(key >> 24);
+    r.iidKey[1] = (u8)(key >> 16);
+    r.iidKey[2] = (u8)(key >> 8);
+    r.iidKey[3] = (u8)key;
 
     // recip = ceil(2^170 / p). 2^170 = 2^42 * 2^128, and 2^42 < p, so the
     // quotient has two 64-bit limbs.
-    QWORD rem;
-    QWORD qHi = umskt::div128(1ull << 42, 0, r.mod, &rem);
-    QWORD qLo = umskt::div128(rem, 0, r.mod, &rem);
+    u64 rem;
+    u64 qHi = umskt::div128(1ull << 42, 0, r.mod, &rem);
+    u64 qLo = umskt::div128(rem, 0, r.mod, &rem);
     if (rem != 0 && ++qLo == 0) {
         qHi++;
     }
@@ -113,7 +113,7 @@ bool ConfidParams::fromDecimal(const char *p, const char *const f[6], const char
 
     // The smallest non-residue: n^((p - 1) / 2) = p - 1 (Euler's criterion).
     const Field F(r);
-    QWORD n = 2;
+    u64 n = 2;
     while (F.pow(n, (r.mod - 1) / 2) != r.mod - 1) {
         n++;
         if (n >= r.mod) {
@@ -126,8 +126,8 @@ bool ConfidParams::fromDecimal(const char *p, const char *const f[6], const char
 }
 
 /** Calculate (x + y) mod p. */
-QWORD Field::add(QWORD x, QWORD y) const {
-    QWORD z = x + y;
+u64 Field::add(u64 x, u64 y) const {
+    u64 z = x + y;
     if (z >= p_.mod) {
         z -= p_.mod;
     }
@@ -135,8 +135,8 @@ QWORD Field::add(QWORD x, QWORD y) const {
 }
 
 /** Calculate (x - y) mod p. */
-QWORD Field::sub(QWORD x, QWORD y) const {
-    QWORD z = x - y;
+u64 Field::sub(u64 x, u64 y) const {
+    u64 z = x - y;
     if (x < y) {
         z += p_.mod;
     }
@@ -146,43 +146,43 @@ QWORD Field::sub(QWORD x, QWORD y) const {
 /**
  * Calculate floor((hi:lo) / p): hi:lo * ceil(2^170 / p) >> 170.
  */
-QWORD Field::quotient(QWORD lo, QWORD hi) const {
-    QWORD prod1;
+u64 Field::quotient(u64 lo, u64 hi) const {
+    u64 prod1;
     mul128(lo, p_.recipLo, &prod1);
-    QWORD part1hi;
-    QWORD part1lo = mul128(lo, p_.recipHi, &part1hi);
-    QWORD part2hi;
-    QWORD part2lo = mul128(hi, p_.recipLo, &part2hi);
-    QWORD sum1 = part1lo + part2lo;
+    u64 part1hi;
+    u64 part1lo = mul128(lo, p_.recipHi, &part1hi);
+    u64 part2hi;
+    u64 part2lo = mul128(hi, p_.recipLo, &part2hi);
+    u64 sum1 = part1lo + part2lo;
     unsigned sum1carry = (sum1 < part1lo);
     sum1 += prod1;
     sum1carry += (sum1 < prod1);
-    QWORD prod2 = part1hi + part2hi + sum1carry;
-    QWORD prod3hi;
-    QWORD prod3lo = mul128(hi, p_.recipHi, &prod3hi);
+    u64 prod2 = part1hi + part2hi + sum1carry;
+    u64 prod3hi;
+    u64 prod3lo = mul128(hi, p_.recipHi, &prod3hi);
     prod3lo += prod2;
     prod3hi += (prod3lo < prod2);
     return (prod3lo >> 42) | (prod3hi << 22);
 }
 
 /** Calculate (x * y) mod p. */
-QWORD Field::mul(QWORD x, QWORD y) const {
-    QWORD hi;
-    QWORD lo = mul128(x, y, &hi);
+u64 Field::mul(u64 x, u64 y) const {
+    u64 hi;
+    u64 lo = mul128(x, y, &hi);
     return lo - quotient(lo, hi) * p_.mod;
 }
 
 /** Calculate x^y mod p with square-and-multiply. */
-QWORD Field::pow(QWORD x, QWORD y) const {
+u64 Field::pow(u64 x, u64 y) const {
     if (y == 0) {
         return 1;
     }
-    QWORD cur = x;
+    u64 cur = x;
     while (!(y & 1)) {
         cur = mul(cur, cur);
         y >>= 1;
     }
-    QWORD res = cur;
+    u64 res = cur;
     while ((y >>= 1) != 0) {
         cur = mul(cur, cur);
         if (y & 1) {
@@ -193,30 +193,30 @@ QWORD Field::pow(QWORD x, QWORD y) const {
 }
 
 /** Calculate x^-1 mod p with the extended Euclidean algorithm. */
-QWORD Field::inv(QWORD x) const {
-    QWORD u = x, v = p_.mod;
-    int64_t xu = 1, xv = 0;
+u64 Field::inv(u64 x) const {
+    u64 u = x, v = p_.mod;
+    s64 xu = 1, xv = 0;
     while (u > 1) {
-        QWORD d = v / u;
-        QWORD remainder = v % u;
-        int64_t tmp = (int64_t)u;
+        u64 d = v / u;
+        u64 remainder = v % u;
+        s64 tmp = (s64)u;
         u = remainder;
-        v = (QWORD)tmp;
+        v = (u64)tmp;
         tmp = xu;
-        xu = xv - (int64_t)d * xu;
+        xu = xv - (s64)d * xu;
         xv = tmp;
     }
-    xu += (xu < 0 ? (int64_t)p_.mod : 0);
-    return (QWORD)xu;
+    xu += (xu < 0 ? (s64)p_.mod : 0);
+    return (u64)xu;
 }
 
 /** Find a square root mod p with the Tonelli-Shanks algorithm. */
-QWORD Field::sqrt(QWORD what) const {
+u64 Field::sqrt(u64 what) const {
     if (!what) {
         return 0;
     }
-    QWORD g = p_.nonResidue, z, y, r, x, b, t;
-    QWORD e = 0, q = p_.mod - 1;
+    u64 g = p_.nonResidue, z, y, r, x, b, t;
+    u64 e = 0, q = p_.mod - 1;
     while (!(q & 1)) {
         e++;
         q >>= 1;
@@ -228,7 +228,7 @@ QWORD Field::sqrt(QWORD what) const {
     b = mul(mul(what, x), x);
     x = mul(what, x);
     while (b != 1) {
-        QWORD m = 0, b2 = b;
+        u64 m = 0, b2 = b;
         do {
             m++;
             b2 = mul(b2, b2);
@@ -249,7 +249,7 @@ QWORD Field::sqrt(QWORD what) const {
 }
 
 /** Multiply two polynomials and add the product to result. */
-int Polynomials::mul(int adeg, const QWORD a[], int bdeg, const QWORD b[], int resultprevdeg, QWORD result[]) const {
+int Polynomials::mul(int adeg, const u64 a[], int bdeg, const u64 b[], int resultprevdeg, u64 result[]) const {
     if (adeg < 0 || bdeg < 0) {
         return resultprevdeg;
     }
@@ -270,12 +270,12 @@ int Polynomials::mul(int adeg, const QWORD a[], int bdeg, const QWORD b[], int r
 }
 
 /** Divide a polynomial by a monic polynomial. */
-int Polynomials::divMonic(int adeg, QWORD a[], int bdeg, const QWORD b[], QWORD *quotient) const {
+int Polynomials::divMonic(int adeg, u64 a[], int bdeg, const u64 b[], u64 *quotient) const {
     assert(bdeg >= 0);
     assert(b[bdeg] == 1);
     int i, j;
     for (i = adeg - bdeg; i >= 0; i--) {
-        QWORD q = a[i + bdeg];
+        u64 q = a[i + bdeg];
         if (quotient) {
             quotient[i] = q;
         }
@@ -294,34 +294,34 @@ int Polynomials::divMonic(int adeg, QWORD a[], int bdeg, const QWORD b[], QWORD 
 /**
  * Swap two polynomials of 3 coefficients and their degrees.
  */
-static void swapPoly(int &adeg, QWORD a[3], int &bdeg, QWORD b[3]) {
+static void swapPoly(int &adeg, u64 a[3], int &bdeg, u64 b[3]) {
     int td = adeg;
     adeg = bdeg;
     bdeg = td;
     for (int i = 0; i < 3; i++) {
-        QWORD t = a[i];
+        u64 t = a[i];
         a[i] = b[i];
         b[i] = t;
     }
 }
 
 /** Extended Euclidean algorithm for polynomials of degree 2 or less. */
-void Polynomials::xgcd(int adeg, const QWORD a[3], int bdeg, const QWORD b[3], int *pgcddeg, QWORD gcd[3],
-                       int *pmult1deg, QWORD mult1[3], int *pmult2deg, QWORD mult2[3]) const {
+void Polynomials::xgcd(int adeg, const u64 a[3], int bdeg, const u64 b[3], int *pgcddeg, u64 gcd[3],
+                       int *pmult1deg, u64 mult1[3], int *pmult2deg, u64 mult2[3]) const {
     int sdeg = -1;
-    QWORD s[3] = {0, 0, 0};
+    u64 s[3] = {0, 0, 0};
     int mult1deg = 0;
     mult1[0] = 1;
     mult1[1] = 0;
     mult1[2] = 0;
     int tdeg = 0;
-    QWORD t[3] = {1, 0, 0};
+    u64 t[3] = {1, 0, 0};
     int mult2deg = -1;
     mult2[0] = 0;
     mult2[1] = 0;
     mult2[2] = 0;
     int rdeg = bdeg;
-    QWORD r[3] = {b[0], b[1], b[2]};
+    u64 r[3] = {b[0], b[1], b[2]};
     int gcddeg = adeg;
     gcd[0] = a[0];
     gcd[1] = a[1];
@@ -336,7 +336,7 @@ void Polynomials::xgcd(int adeg, const QWORD a[3], int bdeg, const QWORD b[3], i
             continue;
         }
         int delta = gcddeg - rdeg;
-        QWORD mult = F.mul(gcd[gcddeg], F.inv(r[rdeg]));
+        u64 mult = F.mul(gcd[gcddeg], F.inv(r[rdeg]));
         // quotient = mult * x**delta
         assert(rdeg + delta < 3);
         for (int i = 0; i <= rdeg; i++) {
@@ -380,8 +380,8 @@ void Polynomials::xgcd(int adeg, const QWORD a[3], int bdeg, const QWORD b[3], i
  * then v0 = (f1 + u1 v1^2) / (2 v1).
  */
 bool Jacobian::findV(Divisor &d) const {
-    const QWORD *f = F.params().f;
-    QWORD f2[6];
+    const u64 *f = F.params().f;
+    u64 f2[6];
     for (int i = 0; i < 6; i++) {
         f2[i] = f[i];
     }
@@ -425,7 +425,7 @@ bool Jacobian::findV(Divisor &d) const {
 }
 
 /** Convert a divisor to the polynomials u and v. */
-int Jacobian::toPoly(const Divisor &src, QWORD polyu[3], QWORD polyv[2]) {
+int Jacobian::toPoly(const Divisor &src, u64 polyu[3], u64 polyv[2]) {
     if (src.u[1] != BAD) {
         polyu[0] = src.u[0];
         polyu[1] = src.u[1];
@@ -449,26 +449,26 @@ int Jacobian::toPoly(const Divisor &src, QWORD polyu[3], QWORD polyv[2]) {
 
 /** Add two divisors (Cantor's algorithm, then reduction). */
 Divisor Jacobian::add(const Divisor &src1, const Divisor &src2) const {
-    const QWORD *f = F.params().f;
-    QWORD u1[3], u2[3], v1[2], v2[2];
+    const u64 *f = F.params().f;
+    u64 u1[3], u2[3], v1[2], v2[2];
     int u1deg = toPoly(src1, u1, v1);
     int u2deg = toPoly(src2, u2, v2);
     // extended gcd: d1 = gcd(u1, u2) = e1*u1 + e2*u2
     int d1deg, e1deg, e2deg;
-    QWORD d1[3], e1[3], e2[3];
+    u64 d1[3], e1[3], e2[3];
     P.xgcd(u1deg, u1, u2deg, u2, &d1deg, d1, &e1deg, e1, &e2deg, e2);
     assert(e1deg <= 1);
     assert(e2deg <= 1);
     // extended gcd again: d = gcd(d1, v1+v2) = c1*d1 + c2*(v1+v2)
-    QWORD b[3] = {F.add(v1[0], v2[0]), F.add(v1[1], v2[1]), 0};
+    u64 b[3] = {F.add(v1[0], v2[0]), F.add(v1[1], v2[1]), 0};
     int bdeg = (b[1] == 0 ? (b[0] == 0 ? -1 : 0) : 1);
     int ddeg, c1deg, c2deg;
-    QWORD d[3], c1[3], c2[3];
+    u64 d[3], c1[3], c2[3];
     P.xgcd(d1deg, d1, bdeg, b, &ddeg, d, &c1deg, c1, &c2deg, c2);
     assert(c1deg <= 0);
     assert(c2deg <= 1);
     assert(ddeg >= 0);
-    QWORD dmult = F.inv(d[ddeg]);
+    u64 dmult = F.inv(d[ddeg]);
     int i;
     for (i = 0; i < ddeg; i++) {
         d[i] = F.mul(d[i], dmult);
@@ -480,10 +480,10 @@ Divisor Jacobian::add(const Divisor &src1, const Divisor &src2) const {
     for (i = 0; i <= c2deg; i++) {
         c2[i] = F.mul(c2[i], dmult);
     }
-    QWORD u[5];
+    u64 u[5];
     int udeg = P.mul(u1deg, u1, u2deg, u2, -1, u);
     // u is monic
-    QWORD v[7], tmp[7];
+    u64 v[7], tmp[7];
     int vdeg, tmpdeg;
     // c1*(e1*u1*v2 + e2*u2*v1) + c2*(v1*v2 + f)
     // c1*(e1*u1*(v2-v1) + d1*v1) + c2*(v1*v2 + f)
@@ -503,7 +503,7 @@ Divisor Jacobian::add(const Divisor &src1, const Divisor &src2) const {
     vdeg = P.mul(c2deg, c2, tmpdeg, tmp, vdeg, v);
     if (ddeg > 0) {
         assert(udeg >= 2 * ddeg);
-        QWORD udiv[5];
+        u64 udiv[5];
         P.divMonic(udeg, u, ddeg, d, udiv);
         udeg -= ddeg;
         P.divMonic(udeg, udiv, ddeg, d, u);
@@ -533,10 +533,10 @@ Divisor Jacobian::add(const Divisor &src1, const Divisor &src2) const {
             tmp[i] = f[i];
         }
         tmpdeg = i - 1;
-        QWORD udiv[5];
+        u64 udiv[5];
         P.divMonic(tmpdeg, tmp, udeg, u, udiv);
         udeg = tmpdeg - udeg;
-        QWORD mult = F.inv(udiv[udeg]);
+        u64 mult = F.inv(udiv[udeg]);
         for (i = 0; i < udeg; i++) {
             u[i] = F.mul(udiv[i], mult);
         }
@@ -565,7 +565,7 @@ Divisor Jacobian::add(const Divisor &src1, const Divisor &src2) const {
 }
 
 /** Multiply a divisor by a 128-bit scalar with double-and-add. */
-Divisor Jacobian::mul(const Divisor &src, QWORD mult_lo, QWORD mult_hi) const {
+Divisor Jacobian::mul(const Divisor &src, u64 mult_lo, u64 mult_hi) const {
     if (mult_lo == 0 && mult_hi == 0) {
         return Divisor::zero();
     }

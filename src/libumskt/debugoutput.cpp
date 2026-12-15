@@ -158,7 +158,7 @@ void UMSKT::setDebug(int on) {
 void UMSKT::debugf(const char *fmt, ...) {
     char buffer[1024];
     va_list ap;
-    uint32_t wrote = 0;
+    u32 wrote = 0;
     if (!debug_on || !fmt) {
         return;
     }
@@ -166,7 +166,7 @@ void UMSKT::debugf(const char *fmt, ...) {
     va_start(ap, fmt);
     vsnprintf(buffer, sizeof(buffer), fmt, ap);
     va_end(ap);
-    WriteFile(GetStdHandle(UMSKT_STD_ERROR_HANDLE), buffer, (uint32_t)strlen(buffer), &wrote, 0);
+    WriteFile(GetStdHandle(UMSKT_STD_ERROR_HANDLE), buffer, (u32)strlen(buffer), &wrote, 0);
 }
 #else
 #if defined(_WIN32) || defined(__MSDOS__)

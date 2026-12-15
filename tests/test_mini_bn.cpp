@@ -195,8 +195,8 @@ TEST(MiniSHA1, KnownDigests) {
  * @param state The generator state. It must not be 0.
  * @return The next test limb.
  */
-static uint32_t testLimb(uint32_t &state) {
-    static const uint32_t kEdges[] = {0u, 1u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu};
+static u32 testLimb(u32 &state) {
+    static const u32 kEdges[] = {0u, 1u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu};
     state ^= state << 13;
     state ^= state >> 17;
     state ^= state << 5;
@@ -213,7 +213,7 @@ static uint32_t testLimb(uint32_t &state) {
  * @param count Number of limbs.
  * @return New BIGNUM. The caller frees it with BN_free.
  */
-static BIGNUM *fromLimbs(const uint32_t *limbs, int count) {
+static BIGNUM *fromLimbs(const u32 *limbs, int count) {
     unsigned char bytes[4 * 96];
     for (int i = 0; i < count; i++) {
         bytes[4 * i] = (unsigned char)limbs[i];
@@ -230,9 +230,9 @@ static BIGNUM *fromLimbs(const uint32_t *limbs, int count) {
  * the test, so that the check does not use the division under test.
  */
 TEST(MiniBN, ModLongDivision) {
-    uint32_t state = 0x2545F491u;
+    u32 state = 0x2545F491u;
     for (int iter = 0; iter < 4000; iter++) {
-        uint32_t q[64] = {0}, m[20] = {0}, rem[20] = {0}, a[96] = {0};
+        u32 q[64] = {0}, m[20] = {0}, rem[20] = {0}, a[96] = {0};
         int mn = 1 + (int)(testLimb(state) % 18u);
         // One test in four has more than 72 limbs: the 32-bit division path
         // of 64-bit processors. The others use the 64-bit kernel there.
@@ -257,18 +257,18 @@ TEST(MiniBN, ModLongDivision) {
 
         // a = q * m + rem, schoolbook.
         for (int i = 0; i < qn; i++) {
-            uint64_t carry = 0;
+            u64 carry = 0;
             for (int j = 0; j < mn; j++) {
-                uint64_t acc = (uint64_t)q[i] * m[j] + a[i + j] + carry;
-                a[i + j] = (uint32_t)acc;
+                u64 acc = (u64)q[i] * m[j] + a[i + j] + carry;
+                a[i + j] = (u32)acc;
                 carry = acc >> 32;
             }
-            a[i + mn] = (uint32_t)carry;
+            a[i + mn] = (u32)carry;
         }
-        uint64_t carry = 0;
+        u64 carry = 0;
         for (int i = 0; i < qn + mn + 1; i++) {
-            uint64_t acc = (uint64_t)a[i] + rem[i < 20 ? i : 0] * (i < mn ? 1u : 0u) + carry;
-            a[i] = (uint32_t)acc;
+            u64 acc = (u64)a[i] + rem[i < 20 ? i : 0] * (i < mn ? 1u : 0u) + carry;
+            a[i] = (u32)acc;
             carry = acc >> 32;
         }
 
@@ -291,10 +291,10 @@ TEST(MiniBN, ModLongDivision) {
  * product as the portable kernel, for all sizes up to 40 limbs.
  */
 TEST(MiniBN, KernelsAgree) {
-    uint32_t state = 0x1B873593u;
+    u32 state = 0x1B873593u;
     for (int an = 1; an <= 40; an++) {
         for (int bn = 1; bn <= 40; bn += 3) {
-            uint32_t a[40], b[40], want[81], got[81];
+            u32 a[40], b[40], want[81], got[81];
             for (int i = 0; i < an; i++) {
                 a[i] = testLimb(state);
             }
@@ -318,9 +318,9 @@ TEST(MiniBN, KernelsAgree) {
  * inputs) must agree with the general paths (unreduced or negative inputs).
  */
 TEST(MiniBN, ModularFastPathsAgree) {
-    uint32_t state = 0x68E31DA4u;
+    u32 state = 0x68E31DA4u;
     for (int iter = 0; iter < 3000; iter++) {
-        uint32_t ml[18], al[18], bl[18];
+        u32 ml[18], al[18], bl[18];
         int mn = 1 + (int)(testLimb(state) % 17u);
         for (int i = 0; i < mn; i++) {
             ml[i] = testLimb(state);
@@ -365,23 +365,23 @@ TEST(MiniBN, ModularFastPathsAgree) {
  * the compiler. On ARM64 this tests the portable division (divlu).
  */
 TEST(WideMul, AgreesWithInt128) {
-    uint32_t state = 0x3C6EF372u;
+    u32 state = 0x3C6EF372u;
     for (int iter = 0; iter < 20000; iter++) {
-        uint64_t a = (uint64_t)testLimb(state) << 32 | testLimb(state);
-        uint64_t b = (uint64_t)testLimb(state) << 32 | testLimb(state);
-        uint64_t hi;
-        uint64_t lo = umskt::mul128(a, b, &hi);
-        unsigned __int128 want = (unsigned __int128)a * b;
-        ASSERT_EQ(lo, (uint64_t)want);
-        ASSERT_EQ(hi, (uint64_t)(want >> 64));
+        u64 a = (u64)testLimb(state) << 32 | testLimb(state);
+        u64 b = (u64)testLimb(state) << 32 | testLimb(state);
+        u64 hi;
+        u64 lo = umskt::mul128(a, b, &hi);
+        u128 want = (u128)a * b;
+        ASSERT_EQ(lo, (u64)want);
+        ASSERT_EQ(hi, (u64)(want >> 64));
 
-        uint64_t d = b ? b : 1;
-        uint64_t h = a % d;
-        uint64_t rem;
-        uint64_t q = umskt::div128(h, lo, d, &rem);
-        unsigned __int128 n = ((unsigned __int128)h << 64) | lo;
-        ASSERT_EQ(q, (uint64_t)(n / d)) << "iteration " << iter;
-        ASSERT_EQ(rem, (uint64_t)(n % d)) << "iteration " << iter;
+        u64 d = b ? b : 1;
+        u64 h = a % d;
+        u64 rem;
+        u64 q = umskt::div128(h, lo, d, &rem);
+        u128 n = ((u128)h << 64) | lo;
+        ASSERT_EQ(q, (u64)(n / d)) << "iteration " << iter;
+        ASSERT_EQ(rem, (u64)(n % d)) << "iteration " << iter;
     }
 }
 #endif

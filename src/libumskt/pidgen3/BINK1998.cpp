@@ -39,13 +39,13 @@ void PIDGEN3::BINK1998::Unpack(const RawKey &pRaw, Fields &f) {
     // log2(24^25) = 114.
 
     // Upgrade = Bit 0
-    f.upgrade = (BOOL)FIRSTNBITS(pRaw[0], 1);
+    f.upgrade = (bool)FIRSTNBITS(pRaw[0], 1);
 
     // Serial = Bits [1..30] -> 30 bits
-    f.serial = (DWORD)NEXTSNBITS(pRaw[0], 30, 1);
+    f.serial = (u32)NEXTSNBITS(pRaw[0], 30, 1);
 
     // Hash = Bits [31..58] -> 28 bits
-    f.hash = (DWORD)NEXTSNBITS(pRaw[0], 28, 31);
+    f.hash = (u32)NEXTSNBITS(pRaw[0], 28, 31);
 
     // Signature = Bits [59..113] -> 56 bits
     f.signature = FIRSTNBITS(pRaw[1], 51) << 5 | NEXTSNBITS(pRaw[0], 5, 59);
@@ -61,7 +61,7 @@ void PIDGEN3::BINK1998::Pack(RawKey &pRaw, const Fields &f) {
 
     // Signature [114..59] <- Hash [58..31] <- Serial [30..1] <- Upgrade [0]
     pRaw[0] = FIRSTNBITS(f.signature, 5) << 59 | FIRSTNBITS(f.hash, 28) << 31 |
-              (QWORD)f.serial << 1 | (QWORD)(f.upgrade ? 1 : 0);
+              (u64)f.serial << 1 | (u64)(f.upgrade ? 1 : 0);
     pRaw[1] = NEXTSNBITS(f.signature, 51, 5);
 }
 
@@ -74,8 +74,8 @@ void PIDGEN3::BINK1998::Pack(RawKey &pRaw, const Fields &f) {
  * @param y Coordinate y of the point.
  * @return The hash: bits 4 to 31 of the first digest word.
  */
-static DWORD hashPoint(DWORD pData, const umskt::BigNum &x, const umskt::BigNum &y) {
-    BYTE msgDigest[SHA_DIGEST_LENGTH]{},
+static u32 hashPoint(u32 pData, const umskt::BigNum &x, const umskt::BigNum &y) {
+    u8 msgDigest[SHA_DIGEST_LENGTH]{},
          msgBuffer[SHA_MSG_LENGTH_XP]{};
 
     umskt::storeLE32(&msgBuffer[0], pData);
@@ -95,7 +95,7 @@ static DWORD hashPoint(DWORD pData, const umskt::BigNum &x, const umskt::BigNum 
  * @param f The fields.
  * @return serial << 1 | upgrade.
  */
-static DWORD dataOf(const PIDGEN3::BINK1998::Fields &f) {
+static u32 dataOf(const PIDGEN3::BINK1998::Fields &f) {
     return f.serial << 1 | (f.upgrade ? 1u : 0u);
 }
 
@@ -138,8 +138,8 @@ void PIDGEN3::BINK1998::describe(const Fields &f) {
  */
 bool PIDGEN3::BINK1998::Generate(
         const PIDGEN3::Curve &curve,
-           DWORD pSerial,
-            BOOL pUpgrade,
+           u32 pSerial,
+            bool pUpgrade,
             char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
 ) {
     // keys.json holds k with K = kG. Verify computes P = sG + eK, so
@@ -150,7 +150,7 @@ bool PIDGEN3::BINK1998::Generate(
     }
 
     Fields f{pUpgrade, pSerial, 0, 0};
-    const DWORD pData = dataOf(f);
+    const u32 pData = dataOf(f);
 
     // The attempt step: hash R, sign, and accept a signature of 55 bits or less.
     // About 1 in 512 signatures fit in 55 bits.
@@ -166,7 +166,7 @@ bool PIDGEN3::BINK1998::Generate(
         }
 
         // Low 64 bits only. The scalar is wider than this field, and the
-        // destination is an 8-byte QWORD. The signature can't be longer
+        // destination is an 8-byte u64. The signature can't be longer
         // than 55 bits, else the key is longer than 25 characters.
         out.signature = s.low64();
         return out.signature <= BITMASK(55) ? Attempt::Accept : Attempt::Retry;

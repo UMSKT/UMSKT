@@ -18,12 +18,12 @@ void out_text(const char *text) {
         return;
     }
 #ifdef UMSKT_FREESTANDING
-    uint32_t wrote = 0;
+    u32 wrote = 0;
     void *handle = GetStdHandle(UMSKT_STD_OUTPUT_HANDLE);
     if (handle == NULL || handle == UMSKT_INVALID_HANDLE) {
         return;
     }
-    WriteFile(handle, text, (uint32_t)strlen(text), &wrote, NULL);
+    WriteFile(handle, text, (u32)strlen(text), &wrote, NULL);
 #else
     fputs(text, stdout);
     fflush(stdout);
@@ -55,12 +55,12 @@ void err_text(const char *text) {
         return;
     }
 #ifdef UMSKT_FREESTANDING
-    uint32_t wrote = 0;
+    u32 wrote = 0;
     void *handle = GetStdHandle(UMSKT_STD_ERROR_HANDLE);
     if (handle == NULL || handle == UMSKT_INVALID_HANDLE) {
         return;
     }
-    WriteFile(handle, text, (uint32_t)strlen(text), &wrote, NULL);
+    WriteFile(handle, text, (u32)strlen(text), &wrote, NULL);
 #else
     fputs(text, stderr);
     fflush(stderr);

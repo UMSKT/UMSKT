@@ -50,8 +50,8 @@ bool mixHasPrefix(ConfidMode mode) {
  * @param pid The 6-digit segment.
  * @return The 7-digit value: pid * 10 + check digit.
  */
-DWORD calculateCheckDigit(DWORD pid) {
-    DWORD i = 0, j = 0, k = 0;
+u32 calculateCheckDigit(u32 pid) {
+    u32 i = 0, j = 0, k = 0;
     for (j = pid; j; i += k) {
         k = j % 10;
         j /= 10;
@@ -66,7 +66,7 @@ DWORD calculateCheckDigit(DWORD pid) {
  * @param shift The number of bits, 1 to 31.
  * @return The rotated value.
  */
-DWORD rol(DWORD x, int shift) {
+u32 rol(u32 x, int shift) {
     return (x << shift) | (x >> (32 - shift));
 }
 
@@ -77,8 +77,8 @@ DWORD rol(DWORD x, int shift) {
  * @param output Receives the 20-byte digest.
  */
 void sha1SingleBlock(const unsigned char input[64], unsigned char output[20]) {
-    DWORD a = 0x67452301, b = 0xEFCDAB89, c = 0x98BADCFE, d = 0x10325476, e = 0xC3D2E1F0;
-    DWORD w[80];
+    u32 a = 0x67452301, b = 0xEFCDAB89, c = 0x98BADCFE, d = 0x10325476, e = 0xC3D2E1F0;
+    u32 w[80];
     size_t i;
     for (i = 0; i < 16; i++) {
         w[i] = umskt::loadBE32(input + 4 * i);
@@ -87,7 +87,7 @@ void sha1SingleBlock(const unsigned char input[64], unsigned char output[20]) {
         w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
     }
     for (i = 0; i < 80; i++) {
-        DWORD fn, k;
+        u32 fn, k;
         if (i < 20) {
             fn = (b & c) | (~b & d);
             k = 0x5A827999;
@@ -101,7 +101,7 @@ void sha1SingleBlock(const unsigned char input[64], unsigned char output[20]) {
             fn = b ^ c ^ d;
             k = 0xCA62C1D6;
         }
-        DWORD tmp = rol(a, 5) + fn + e + w[i] + k;
+        u32 tmp = rol(a, 5) + fn + e + w[i] + k;
         e = d;
         d = c;
         c = rol(b, 30);
@@ -199,13 +199,13 @@ void unmix(unsigned char *buffer, size_t bufSize, const unsigned char *key, size
  * @param version Receives the version number (3 bits).
  */
 void decodeIidNewVersion(const unsigned char *iid, unsigned char *hwid, int *version) {
-    DWORD buffer[5];
+    u32 buffer[5];
     for (int i = 0; i < 5; i++) {
         buffer[i] = umskt::loadLE32(iid + (4 * i));
     }
-    DWORD v1 = (buffer[3] & 0xFFFFFFF8) | 2;
-    DWORD v2 = ((buffer[3] & 7) << 29) | (buffer[2] >> 3);
-    QWORD hardwareIDVal = ((QWORD)v1 << 32) | v2;
+    u32 v1 = (buffer[3] & 0xFFFFFFF8) | 2;
+    u32 v2 = ((buffer[3] & 7) << 29) | (buffer[2] >> 3);
+    u64 hardwareIDVal = ((u64)v1 << 32) | v2;
     umskt::storeLE64(hwid, hardwareIDVal);
     *version = buffer[0] & 7;
 }
@@ -220,8 +220,8 @@ void decodeIidNewVersion(const unsigned char *iid, unsigned char *hwid, int *ver
  * @param count The maximum number of digits.
  * @return The value, or 0 if the string is shorter than offset.
  */
-DWORD decAt(const char *text, int offset, int count) {
-    DWORD value = 0;
+u32 decAt(const char *text, int offset, int count) {
+    u32 value = 0;
     if (!text) {
         return 0;
     }
@@ -235,7 +235,7 @@ DWORD decAt(const char *text, int offset, int count) {
         if (ch < '0' || ch > '9') {
             break;
         }
-        value = value * 10 + (DWORD)(ch - '0');
+        value = value * 10 + (u32)(ch - '0');
     }
     return value;
 }
@@ -336,8 +336,8 @@ int parseInstallationId(const char *text, unsigned char out[20], size_t *totalCo
  * @param lo Receives the low 64 bits.
  * @param hi Receives the high 64 bits.
  */
-void encodeDivisor(const Field &F, const Divisor &d, QWORD &lo, QWORD &hi) {
-    const QWORD MOD = F.mod();
+void encodeDivisor(const Field &F, const Divisor &d, u64 &lo, u64 &hi) {
+    const u64 MOD = F.mod();
     if (d.u[0] == BAD) {
         // we can not get the zero divisor, actually...
         lo = mul128(MOD + 2, MOD, &hi);
@@ -347,9 +347,9 @@ void encodeDivisor(const Field &F, const Divisor &d, QWORD &lo, QWORD &hi) {
         lo += MOD;
         hi += (lo < MOD);
     } else {
-        QWORD x1 = (d.u[1] % 2 ? d.u[1] + MOD : d.u[1]) / 2;
-        QWORD x2sqr = F.sub(F.mul(x1, x1), d.u[0]);
-        QWORD x2 = F.sqrt(x2sqr);
+        u64 x1 = (d.u[1] % 2 ? d.u[1] + MOD : d.u[1]) / 2;
+        u64 x2sqr = F.sub(F.mul(x1, x1), d.u[0]);
+        u64 x2 = F.sqrt(x2sqr);
         if (x2 == BAD) {
             x2 = F.sqrt(F.mul(x2sqr, F.inv(F.params().nonResidue)));
             assert(x2 != BAD);
@@ -358,17 +358,17 @@ void encodeDivisor(const Field &F, const Divisor &d, QWORD &lo, QWORD &hi) {
             hi += (lo < x1);
         } else {
             // points (-x1+x2, v(-x1+x2)) and (-x1-x2, v(-x1-x2))
-            QWORD x1a = F.sub(x1, x2);
-            QWORD y1 = F.sub(d.v[0], F.mul(d.v[1], x1a));
-            QWORD x2a = F.add(x1, x2);
-            QWORD y2 = F.sub(d.v[0], F.mul(d.v[1], x2a));
+            u64 x1a = F.sub(x1, x2);
+            u64 y1 = F.sub(d.v[0], F.mul(d.v[1], x1a));
+            u64 x2a = F.add(x1, x2);
+            u64 y2 = F.sub(d.v[0], F.mul(d.v[1], x2a));
             if (x1a > x2a) {
-                QWORD tmp = x1a;
+                u64 tmp = x1a;
                 x1a = x2a;
                 x2a = tmp;
             }
             if ((y1 ^ y2) & 1) {
-                QWORD tmp = x1a;
+                u64 tmp = x1a;
                 x1a = x2a;
                 x2a = tmp;
             }
@@ -386,15 +386,15 @@ void encodeDivisor(const Field &F, const Divisor &d, QWORD &lo, QWORD &hi) {
  * @param hi The high 64 bits.
  * @param out Receives 48 characters and a NUL.
  */
-void formatConfirmationId(QWORD lo, QWORD hi, char out[49]) {
-    uint32_t encoded[4] = {(uint32_t)lo, (uint32_t)(lo >> 32), (uint32_t)hi, (uint32_t)(hi >> 32)};
+void formatConfirmationId(u64 lo, u64 hi, char out[49]) {
+    u32 encoded[4] = {(u32)lo, (u32)(lo >> 32), (u32)hi, (u32)(hi >> 32)};
     unsigned char decimal[35];
     for (int i = 0; i < 35; i++) {
         // Long division of the 128-bit number by 10, 32 bits at a time.
-        QWORD rem = 0;
+        u64 rem = 0;
         for (int w = 3; w >= 0; w--) {
-            QWORD cur = rem << 32 | encoded[w];
-            encoded[w] = (uint32_t)(cur / 10);
+            u64 cur = rem << 32 | encoded[w];
+            encoded[w] = (u32)(cur / 10);
             rem = cur % 10;
         }
         decimal[34 - i] = (unsigned char)rem;
@@ -470,11 +470,11 @@ int ConfirmationID::Generate(const ConfidParams &params, const char *installatio
 
     // Fields of the decoded installation ID, little-endian: bytes 0-7 hardware
     // ID, 8-15 product ID (low), 16 product ID (high), 17-18 key SHA-1 bits.
-    QWORD hardwareId = umskt::loadLE64(installation_id);
-    QWORD productIdLow = umskt::loadLE64(installation_id + 8);
-    DWORD productIdHigh = installation_id[16];
-    DWORD keySha1 = umskt::loadLE16(installation_id + 17);
-    DWORD productID[4] = {0, 0, 0, 0};
+    u64 hardwareId = umskt::loadLE64(installation_id);
+    u64 productIdLow = umskt::loadLE64(installation_id + 8);
+    u32 productIdHigh = installation_id[16];
+    u32 keySha1 = umskt::loadLE16(installation_id + 17);
+    u32 productID[4] = {0, 0, 0, 0};
     int version;
 
     switch (mode) {
@@ -485,7 +485,7 @@ int ConfirmationID::Generate(const ConfidParams &params, const char *installatio
         productID[1] = (productIdLow >> 17) & ((1ul << 10) - 1);
         productID[2] = (productIdLow >> 27) & ((1ul << 24) - 1);
         version = (productIdLow >> 51) & 15;
-        productID[3] = (DWORD)((productIdLow >> 55) | ((QWORD)productIdHigh << 9));
+        productID[3] = (u32)((productIdLow >> 55) | ((u64)productIdHigh << 9));
         if (!overrideVersion) {
             if (mode == ConfidMode::Windows && version != (totalCount == 41 ? 9 : 10)) {
                 return ERR_UNKNOWN_VERSION;
@@ -533,7 +533,7 @@ int ConfirmationID::Generate(const ConfidParams &params, const char *installatio
 
     unsigned char keybuf[16];
     umskt::storeLE64(keybuf, hardwareId);
-    QWORD productIdMixed = (QWORD)productID[0] << 41 | (QWORD)productID[1] << 58 | (QWORD)productID[2] << 17 | productID[3];
+    u64 productIdMixed = (u64)productID[0] << 41 | (u64)productID[1] << 58 | (u64)productID[2] << 17 | productID[3];
     umskt::storeLE64(keybuf + 8, productIdMixed);
 
     // Find a divisor from the mixed hardware and product ID. 14 bytes are
@@ -549,10 +549,10 @@ int ConfirmationID::Generate(const ConfidParams &params, const char *installatio
             buffer[7] = (unsigned char)attempt;
         }
         mix(buffer, 14, keybuf, 16, prefix);
-        QWORD lo = umskt::loadLE64(buffer);
-        QWORD hi = umskt::loadLE64(buffer + 8);
-        QWORD x2 = F.quotient(lo, hi);
-        QWORD x1 = lo - x2 * F.mod();
+        u64 lo = umskt::loadLE64(buffer);
+        u64 hi = umskt::loadLE64(buffer + 8);
+        u64 x2 = F.quotient(lo, hi);
+        u64 x1 = lo - x2 * F.mod();
         x2++;
         d.u[0] = F.sub(F.mul(x1, x1), F.mul(params.nonResidue, F.mul(x2, x2)));
         d.u[1] = F.add(x1, x1);
@@ -565,7 +565,7 @@ int ConfirmationID::Generate(const ConfidParams &params, const char *installatio
     }
     d = J.mul(d, params.mulLo, params.mulHi);
 
-    QWORD encodedLo, encodedHi;
+    u64 encodedLo, encodedHi;
     encodeDivisor(F, d, encodedLo, encodedHi);
     formatConfirmationId(encodedLo, encodedHi, confirmation_id);
     return SUCCESS;

@@ -76,22 +76,22 @@ BigNum BigNum::fromDecimal(const char *text) {
 /**
  * Read an unsigned number with the most significant byte first.
  */
-BigNum BigNum::fromBytesBE(const uint8_t *bytes, int length) {
+BigNum BigNum::fromBytesBE(const u8 *bytes, int length) {
     return BigNum(BN_bin2bn(bytes, length, NULL));
 }
 
 /**
  * Read an unsigned number with the least significant byte first.
  */
-BigNum BigNum::fromBytesLE(const uint8_t *bytes, int length) {
+BigNum BigNum::fromBytesLE(const u8 *bytes, int length) {
     return BigNum(BN_lebin2bn(bytes, length, NULL));
 }
 
 /**
  * Make a number from a 64-bit unsigned integer.
  */
-BigNum BigNum::fromUint64(uint64_t value) {
-    uint8_t bytes[8];
+BigNum BigNum::fromUint64(u64 value) {
+    u8 bytes[8];
     storeLE64(bytes, value);
     return fromBytesLE(bytes, (int)sizeof(bytes));
 }
@@ -148,14 +148,14 @@ int BigNum::compare(const BigNum &other) const {
 /**
  * Write the value with the least significant byte first, padded with 0.
  */
-bool BigNum::toBytesLE(uint8_t *out, int length) const {
+bool BigNum::toBytesLE(u8 *out, int length) const {
     return handle() && out && BN_bn2lebinpad(handle(), out, length) == length;
 }
 
 /**
  * Write the value with the most significant byte first.
  */
-int BigNum::toBytesBE(uint8_t *out) const {
+int BigNum::toBytesBE(u8 *out) const {
     return handle() ? BN_bn2bin(handle(), out) : 0;
 }
 
@@ -185,8 +185,8 @@ bool BigNum::toDecimal(char *out, size_t size) const {
 /**
  * Get the low 64 bits of the value.
  */
-uint64_t BigNum::low64() const {
-    uint8_t bytes[8];
+u64 BigNum::low64() const {
+    u8 bytes[8];
     BigNum low(*this);
     if (!low.maskBits(64) || !low.toBytesLE(bytes, (int)sizeof(bytes))) {
         return 0;
@@ -417,14 +417,14 @@ const EC_POINT *EcPoint::get() const {
 /**
  * Calculate the SHA-1 digest of a message.
  */
-void Sha1::digest(const uint8_t *data, size_t length, uint8_t *digest) {
+void Sha1::digest(const u8 *data, size_t length, u8 *digest) {
     SHA1(data, length, digest);
 }
 
 /**
  * Fill a buffer with random bytes.
  */
-bool Random::bytes(uint8_t *out, int length) {
+bool Random::bytes(u8 *out, int length) {
     return RAND_bytes(out, length) == 1;
 }
 

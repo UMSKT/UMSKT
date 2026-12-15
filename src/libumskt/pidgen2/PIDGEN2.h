@@ -39,11 +39,11 @@ public:
     static const int KEY_BUFFER_SIZE = 24;
 
     /** Highest values of the fields. */
-    static const DWORD MAX_SITE = 998;
-    static const DWORD MAX_SERIAL = 999999;
-    static const DWORD MAX_OEM_SERIAL = 99999;
-    static const DWORD MAX_OEM_TAIL = 99999;
-    static const DWORD MAX_DAY = 366;
+    static const u32 MAX_SITE = 998;
+    static const u32 MAX_SERIAL = 999999;
+    static const u32 MAX_OEM_SERIAL = 99999;
+    static const u32 MAX_OEM_TAIL = 99999;
+    static const u32 MAX_DAY = 366;
 
     /**
      * The fields of a PIDGEN2 key, without the check digits.
@@ -53,11 +53,11 @@ public:
      */
     struct KeyInfo {
         KeyType type;
-        DWORD site;    /**< Site (channel) ID, 0 to 998. Retail and Office. */
-        DWORD serial;  /**< Serial without the check digit. 0 to 999999, or 0 to 99999 for OEM. */
-        DWORD day;     /**< Day of the year, 1 to 366. OEM. */
-        DWORD year;    /**< Last two digits of the year. OEM. */
-        DWORD oemTail; /**< Last group of an OEM key, 0 to 99999. It has no check. OEM. */
+        u32 site;    /**< Site (channel) ID, 0 to 998. Retail and Office. */
+        u32 serial;  /**< Serial without the check digit. 0 to 999999, or 0 to 99999 for OEM. */
+        u32 day;     /**< Day of the year, 1 to 366. OEM. */
+        u32 year;    /**< Last two digits of the year. OEM. */
+        u32 oemTail; /**< Last group of an OEM key, 0 to 99999. It has no check. OEM. */
     };
 
     /**
@@ -66,7 +66,7 @@ public:
      * @param body The digits before the check digit.
      * @return The digit 1 to 7 that makes the digit sum a multiple of 7.
      */
-    static DWORD Mod7CheckDigit(DWORD body);
+    static u32 Mod7CheckDigit(u32 body);
 
     /**
      * Tell if a number ends with a correct mod 7 check digit.
@@ -74,7 +74,7 @@ public:
      * @param value The digits, with the check digit last.
      * @return true if the digit sum is a multiple of 7 and the last digit is 1 to 7.
      */
-    static bool isValidMod7(DWORD value);
+    static bool isValidMod7(u32 value);
 
     /**
      * Tell if a site ID is permitted. 333, 444, 555, 666, 777, 888 and 999 are not permitted.
@@ -82,7 +82,7 @@ public:
      * @param site Site ID.
      * @return true if the site ID is 0 to 998 and not in the list.
      */
-    static bool isValidSite(DWORD site);
+    static bool isValidSite(u32 site);
 
     /**
      * Get the check digit that follows the site ID in an Office 97 key.
@@ -90,7 +90,7 @@ public:
      * @param site Site ID.
      * @return The last digit of the site ID plus 1. After 9 it is 0.
      */
-    static DWORD OfficeSiteCheckDigit(DWORD site);
+    static u32 OfficeSiteCheckDigit(u32 site);
 
     /**
      * Tell if an OEM year is permitted.
@@ -98,7 +98,7 @@ public:
      * @param year Last two digits of the year.
      * @return true for 95, 96, 97, 98, 99, 00, 01 and 02.
      */
-    static bool isValidOEMYear(DWORD year);
+    static bool isValidOEMYear(u32 year);
 
     /**
      * Tell if an OEM day is permitted.
@@ -106,7 +106,7 @@ public:
      * @param day Day of the year.
      * @return true for 0 to 366. Generate uses 1 to 366 only.
      */
-    static bool isValidOEMDay(DWORD day);
+    static bool isValidOEMDay(u32 day);
 
     /**
      * Get the permitted OEM year at an index, to select a year at random.
@@ -114,7 +114,7 @@ public:
      * @param index Any number. The function uses it modulo the number of years.
      * @return Last two digits of a permitted year.
      */
-    static DWORD OEMYearAt(DWORD index);
+    static u32 OEMYearAt(u32 index);
 
     /**
      * Remove the dashes, the spaces and the "OEM" group from a key.

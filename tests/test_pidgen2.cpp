@@ -60,7 +60,7 @@ TEST(PIDGEN2, Mod7) {
     EXPECT_TRUE(!PIDGEN2::isValidMod7(0));        // sum 0, but the last digit is 0
     EXPECT_TRUE(!PIDGEN2::isValidMod7(1111118));  // last digit 8
     EXPECT_TRUE(!PIDGEN2::isValidMod7(1111112));  // sum 8
-    for (DWORD body = 0; body < 1000000; body += 997) {
+    for (u32 body = 0; body < 1000000; body += 997) {
         EXPECT_TRUE(PIDGEN2::isValidMod7(body * 10 + PIDGEN2::Mod7CheckDigit(body)));
     }
 }
@@ -172,7 +172,7 @@ TEST(PIDGEN2, Generate) {
  */
 TEST(PIDGEN2, GenerateThenValidate) {
     char key[PIDGEN2::KEY_BUFFER_SIZE];
-    for (DWORD n = 0; n < 2000; n++) {
+    for (u32 n = 0; n < 2000; n++) {
         PIDGEN2::KeyInfo in = {PIDGEN2::KEY_RETAIL, (n * 7) % 999, (n * 7919) % 1000000, 0, 0, 0};
         PIDGEN2::KeyInfo out;
         if (!PIDGEN2::isValidSite(in.site)) {
@@ -183,7 +183,7 @@ TEST(PIDGEN2, GenerateThenValidate) {
         EXPECT_TRUE(PIDGEN2::Validate(key, &out) == in.type);
         EXPECT_TRUE(out.site == in.site && out.serial == in.serial);
     }
-    for (DWORD n = 0; n < 2000; n++) {
+    for (u32 n = 0; n < 2000; n++) {
         PIDGEN2::KeyInfo in = {PIDGEN2::KEY_OEM, 0, (n * 7919) % 100000, 1 + n % 366, PIDGEN2::OEMYearAt(n),
                                (n * 31) % 100000};
         PIDGEN2::KeyInfo out;

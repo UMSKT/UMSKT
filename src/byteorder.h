@@ -16,7 +16,7 @@
 #ifndef UMSKT_BYTEORDER_H
 #define UMSKT_BYTEORDER_H
 
-#include <stdint.h>
+#include "stdint_short.h"
 
 namespace umskt {
 
@@ -26,8 +26,8 @@ namespace umskt {
  * @param in The first of 2 bytes.
  * @return The value.
  */
-inline uint16_t loadLE16(const uint8_t *in) {
-    return (uint16_t)(in[0] | (uint16_t)in[1] << 8);
+inline u16 loadLE16(const u8 *in) {
+    return (u16)(in[0] | (u16)in[1] << 8);
 }
 
 /**
@@ -36,8 +36,8 @@ inline uint16_t loadLE16(const uint8_t *in) {
  * @param in The first of 4 bytes.
  * @return The value.
  */
-inline uint32_t loadLE32(const uint8_t *in) {
-    return (uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16 | (uint32_t)in[3] << 24;
+inline u32 loadLE32(const u8 *in) {
+    return (u32)in[0] | (u32)in[1] << 8 | (u32)in[2] << 16 | (u32)in[3] << 24;
 }
 
 /**
@@ -46,8 +46,8 @@ inline uint32_t loadLE32(const uint8_t *in) {
  * @param in The first of 8 bytes.
  * @return The value.
  */
-inline uint64_t loadLE64(const uint8_t *in) {
-    return (uint64_t)loadLE32(in) | (uint64_t)loadLE32(in + 4) << 32;
+inline u64 loadLE64(const u8 *in) {
+    return (u64)loadLE32(in) | (u64)loadLE32(in + 4) << 32;
 }
 
 /**
@@ -56,9 +56,9 @@ inline uint64_t loadLE64(const uint8_t *in) {
  * @param out Receives 2 bytes.
  * @param value The value.
  */
-inline void storeLE16(uint8_t *out, uint16_t value) {
-    out[0] = (uint8_t)value;
-    out[1] = (uint8_t)(value >> 8);
+inline void storeLE16(u8 *out, u16 value) {
+    out[0] = (u8)value;
+    out[1] = (u8)(value >> 8);
 }
 
 /**
@@ -67,11 +67,11 @@ inline void storeLE16(uint8_t *out, uint16_t value) {
  * @param out Receives 4 bytes.
  * @param value The value.
  */
-inline void storeLE32(uint8_t *out, uint32_t value) {
-    out[0] = (uint8_t)value;
-    out[1] = (uint8_t)(value >> 8);
-    out[2] = (uint8_t)(value >> 16);
-    out[3] = (uint8_t)(value >> 24);
+inline void storeLE32(u8 *out, u32 value) {
+    out[0] = (u8)value;
+    out[1] = (u8)(value >> 8);
+    out[2] = (u8)(value >> 16);
+    out[3] = (u8)(value >> 24);
 }
 
 /**
@@ -80,9 +80,9 @@ inline void storeLE32(uint8_t *out, uint32_t value) {
  * @param out Receives 8 bytes.
  * @param value The value.
  */
-inline void storeLE64(uint8_t *out, uint64_t value) {
-    storeLE32(out, (uint32_t)value);
-    storeLE32(out + 4, (uint32_t)(value >> 32));
+inline void storeLE64(u8 *out, u64 value) {
+    storeLE32(out, (u32)value);
+    storeLE32(out + 4, (u32)(value >> 32));
 }
 
 /**
@@ -91,8 +91,8 @@ inline void storeLE64(uint8_t *out, uint64_t value) {
  * @param in The first of 4 bytes.
  * @return The value.
  */
-inline uint32_t loadBE32(const uint8_t *in) {
-    return (uint32_t)in[0] << 24 | (uint32_t)in[1] << 16 | (uint32_t)in[2] << 8 | (uint32_t)in[3];
+inline u32 loadBE32(const u8 *in) {
+    return (u32)in[0] << 24 | (u32)in[1] << 16 | (u32)in[2] << 8 | (u32)in[3];
 }
 
 /**
@@ -101,11 +101,11 @@ inline uint32_t loadBE32(const uint8_t *in) {
  * @param out Receives 4 bytes.
  * @param value The value.
  */
-inline void storeBE32(uint8_t *out, uint32_t value) {
-    out[0] = (uint8_t)(value >> 24);
-    out[1] = (uint8_t)(value >> 16);
-    out[2] = (uint8_t)(value >> 8);
-    out[3] = (uint8_t)value;
+inline void storeBE32(u8 *out, u32 value) {
+    out[0] = (u8)(value >> 24);
+    out[1] = (u8)(value >> 16);
+    out[2] = (u8)(value >> 8);
+    out[3] = (u8)value;
 }
 
 } // namespace umskt

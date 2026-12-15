@@ -32,11 +32,11 @@ static_assert(2 * MUL64_MAX_LIMBS >= 72 + 2, "MUL64_MAX_LIMBS is too small");
  * @param n The number of 32-bit limbs.
  * @return The number of 64-bit limbs.
  */
-static int pack64(uint64_t *dst, const uint32_t *src, int n) {
+static int pack64(u64 *dst, const u32 *src, int n) {
     int i;
     int n64 = (n + 1) / 2;
     for (i = 0; i < n / 2; i++) {
-        dst[i] = (uint64_t)src[2 * i] | (uint64_t)src[2 * i + 1] << 32;
+        dst[i] = (u64)src[2 * i] | (u64)src[2 * i + 1] << 32;
     }
     if (n & 1) {
         dst[n / 2] = src[n - 1];
@@ -51,10 +51,10 @@ static int pack64(uint64_t *dst, const uint32_t *src, int n) {
  * @param src The 64-bit limbs.
  * @param n The number of 32-bit limbs to write.
  */
-static void unpack64(uint32_t *dst, const uint64_t *src, int n) {
+static void unpack64(u32 *dst, const u64 *src, int n) {
     int i;
     for (i = 0; i < n; i++) {
-        dst[i] = (uint32_t)(src[i / 2] >> (32 * (i & 1)));
+        dst[i] = (u32)(src[i / 2] >> (32 * (i & 1)));
     }
 }
 
@@ -68,10 +68,10 @@ static void unpack64(uint32_t *dst, const uint64_t *src, int n) {
  * @param d The divisor. Its top bit must be set.
  * @return The reciprocal v.
  */
-static uint64_t reciprocal(uint64_t d) {
-    uint64_t rem;
+static u64 reciprocal(u64 d) {
+    u64 rem;
     // 2^128 - 1 - 2^64 * d = (~d) * 2^64 + (2^64 - 1), and ~d < d.
-    return umskt::div128(~d, ~(uint64_t)0, d, &rem);
+    return umskt::div128(~d, ~(u64)0, d, &rem);
 }
 
 /**
@@ -88,13 +88,13 @@ static uint64_t reciprocal(uint64_t d) {
  * @param rem Receives the remainder.
  * @return The quotient.
  */
-static inline uint64_t div2by1(uint64_t u1, uint64_t u0, uint64_t d, uint64_t v, uint64_t *rem) {
-    uint64_t q1;
-    uint64_t q0 = umskt::mul128(v, u1, &q1);
+static inline u64 div2by1(u64 u1, u64 u0, u64 d, u64 v, u64 *rem) {
+    u64 q1;
+    u64 q0 = umskt::mul128(v, u1, &q1);
     q0 += u0;
     q1 += u1 + (q0 < u0);
     q1++;
-    uint64_t r = u0 - q1 * d;
+    u64 r = u0 - q1 * d;
     if (r > q0) {
         q1--;
         r += d;
@@ -120,8 +120,8 @@ static inline uint64_t div2by1(uint64_t u1, uint64_t u0, uint64_t d, uint64_t v,
  * @param b The second factor, bn limbs.
  * @param bn The number of limbs in b.
  */
-extern "C" void umskt_bn_mul_limbs_mul64(uint32_t *r, const uint32_t *a, int an, const uint32_t *b, int bn) {
-    uint64_t a64[MUL64_MAX_LIMBS], b64[MUL64_MAX_LIMBS], r64[2 * MUL64_MAX_LIMBS + 1];
+extern "C" void umskt_bn_mul_limbs_mul64(u32 *r, const u32 *a, int an, const u32 *b, int bn) {
+    u64 a64[MUL64_MAX_LIMBS], b64[MUL64_MAX_LIMBS], r64[2 * MUL64_MAX_LIMBS + 1];
     int i;
     int j;
     if (an > 2 * MUL64_MAX_LIMBS || bn > 2 * MUL64_MAX_LIMBS) {
@@ -134,13 +134,13 @@ extern "C" void umskt_bn_mul_limbs_mul64(uint32_t *r, const uint32_t *a, int an,
         r64[i] = 0;
     }
     for (i = 0; i < an64; i++) {
-        uint64_t carry = 0;
+        u64 carry = 0;
         for (j = 0; j < bn64; j++) {
-            uint64_t hi;
-            uint64_t lo = umskt::mul128(a64[i], b64[j], &hi);
+            u64 hi;
+            u64 lo = umskt::mul128(a64[i], b64[j], &hi);
             lo += carry;
             hi += lo < carry;
-            uint64_t sum = r64[i + j] + lo;
+            u64 sum = r64[i + j] + lo;
             hi += sum < lo;
             r64[i + j] = sum;
             carry = hi;
@@ -160,37 +160,37 @@ extern "C" void umskt_bn_mul_limbs_mul64(uint32_t *r, const uint32_t *a, int an,
  * @param m The divisor, n 32-bit limbs. The top limb must not be 0.
  * @param n The number of limbs in m. It must be 1 or more and at most len.
  */
-extern "C" void umskt_bn_mod_limbs_mul64(uint32_t *r, const uint32_t *a, int len, const uint32_t *m, int n) {
-    uint64_t un[MUL64_MAX_LIMBS + 1], vn[MUL64_MAX_LIMBS], u64[MUL64_MAX_LIMBS];
+extern "C" void umskt_bn_mod_limbs_mul64(u32 *r, const u32 *a, int len, const u32 *m, int n) {
+    u64 un[MUL64_MAX_LIMBS + 1], vn[MUL64_MAX_LIMBS], a64[MUL64_MAX_LIMBS];
     int i;
     int j;
-    int len64 = pack64(u64, a, len);
+    int len64 = pack64(a64, a, len);
     int n64 = pack64(vn, m, n);
-    while (len64 > 0 && u64[len64 - 1] == 0) {
+    while (len64 > 0 && a64[len64 - 1] == 0) {
         len64--;
     }
 
     // One 64-bit divisor limb: one 128 / 64 bit division for each limb.
     if (n64 == 1) {
-        uint64_t rem = 0;
+        u64 rem = 0;
         int s = umskt::clz64(vn[0]);
-        uint64_t d = vn[0] << s;
-        uint64_t v = reciprocal(d);
+        u64 d = vn[0] << s;
+        u64 v = reciprocal(d);
         for (i = len64 - 1; i >= 0; i--) {
-            uint64_t hi = s ? (rem << s) | (u64[i] >> (64 - s)) : rem;
-            uint64_t lo = u64[i] << s;
+            u64 hi = s ? (rem << s) | (a64[i] >> (64 - s)) : rem;
+            u64 lo = a64[i] << s;
             // rem < vn[0], so hi < d: the quotient fits in 64 bits.
             div2by1(hi, lo, d, v, &rem);
             rem >>= s;
         }
         for (i = 0; i < n; i++) {
-            r[i] = (uint32_t)(rem >> (32 * i));
+            r[i] = (u32)(rem >> (32 * i));
         }
         return;
     }
     if (len64 < n64) {
         for (i = 0; i < n; i++) {
-            r[i] = (uint32_t)(i / 2 < len64 ? u64[i / 2] >> (32 * (i & 1)) : 0);
+            r[i] = (u32)(i / 2 < len64 ? a64[i / 2] >> (32 * (i & 1)) : 0);
         }
         return;
     }
@@ -202,36 +202,36 @@ extern "C" void umskt_bn_mod_limbs_mul64(uint32_t *r, const uint32_t *a, int len
             vn[i] = (vn[i] << s) | (vn[i - 1] >> (64 - s));
         }
         vn[0] <<= s;
-        un[len64] = u64[len64 - 1] >> (64 - s);
+        un[len64] = a64[len64 - 1] >> (64 - s);
         for (i = len64 - 1; i > 0; i--) {
-            un[i] = (u64[i] << s) | (u64[i - 1] >> (64 - s));
+            un[i] = (a64[i] << s) | (a64[i - 1] >> (64 - s));
         }
-        un[0] = u64[0] << s;
+        un[0] = a64[0] << s;
     } else {
         for (i = 0; i < len64; i++) {
-            un[i] = u64[i];
+            un[i] = a64[i];
         }
         un[len64] = 0;
     }
 
-    const uint64_t d1 = vn[n64 - 1];
-    const uint64_t d0 = vn[n64 - 2];
-    const uint64_t v1 = reciprocal(d1);
+    const u64 d1 = vn[n64 - 1];
+    const u64 d0 = vn[n64 - 2];
+    const u64 v1 = reciprocal(d1);
     for (j = len64 - n64; j >= 0; j--) {
         // D3: estimate the quotient limb from the top two limbs.
-        uint64_t qhat;
-        uint64_t rhat;
+        u64 qhat;
+        u64 rhat;
         int rhatOverflow = 0;
         if (un[j + n64] >= d1) {
-            qhat = ~(uint64_t)0;
+            qhat = ~(u64)0;
             rhat = un[j + n64 - 1] + d1;
             rhatOverflow = rhat < d1;
         } else {
             qhat = div2by1(un[j + n64], un[j + n64 - 1], d1, v1, &rhat);
         }
         while (!rhatOverflow) {
-            uint64_t phi;
-            uint64_t plo = umskt::mul128(qhat, d0, &phi);
+            u64 phi;
+            u64 plo = umskt::mul128(qhat, d0, &phi);
             if (phi < rhat || (phi == rhat && plo <= un[j + n64 - 2])) {
                 break;
             }
@@ -241,35 +241,35 @@ extern "C" void umskt_bn_mod_limbs_mul64(uint32_t *r, const uint32_t *a, int len
         }
 
         // D4: multiply and subtract.
-        uint64_t carry = 0;
-        uint64_t borrow = 0;
+        u64 carry = 0;
+        u64 borrow = 0;
         for (i = 0; i < n64; i++) {
-            uint64_t hi;
-            uint64_t lo = umskt::mul128(qhat, vn[i], &hi);
+            u64 hi;
+            u64 lo = umskt::mul128(qhat, vn[i], &hi);
             lo += carry;
             hi += lo < carry;
             carry = hi;
-            uint64_t u = un[i + j];
-            uint64_t t = u - lo;
-            uint64_t b1 = u < lo;
-            uint64_t t2 = t - borrow;
-            uint64_t b2 = t < borrow;
+            u64 u = un[i + j];
+            u64 t = u - lo;
+            u64 b1 = u < lo;
+            u64 t2 = t - borrow;
+            u64 b2 = t < borrow;
             un[i + j] = t2;
             borrow = b1 | b2;
         }
-        uint64_t u = un[j + n64];
-        uint64_t t = u - carry;
-        uint64_t b1 = u < carry;
-        uint64_t t2 = t - borrow;
-        uint64_t b2 = t < borrow;
+        u64 u = un[j + n64];
+        u64 t = u - carry;
+        u64 b1 = u < carry;
+        u64 t2 = t - borrow;
+        u64 b2 = t < borrow;
         un[j + n64] = t2;
 
         // D6: add back if the estimate was 1 too large (rare).
         if (b1 | b2) {
-            uint64_t c = 0;
+            u64 c = 0;
             for (i = 0; i < n64; i++) {
-                uint64_t sum = un[i + j] + c;
-                uint64_t c1 = sum < c;
+                u64 sum = un[i + j] + c;
+                u64 c1 = sum < c;
                 sum += vn[i];
                 c = c1 | (sum < vn[i]);
                 un[i + j] = sum;

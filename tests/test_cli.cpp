@@ -158,7 +158,7 @@ TEST(CliOptions, ErrorsHelpAndVersion) {
  * character that is not a digit.
  */
 TEST(CliUtil, ParseInt) {
-    int32_t v = 0;
+    s32 v = 0;
     ASSERT_EQ(parse_int("640", &v), 1);
     EXPECT_EQ(v, 640);
     ASSERT_EQ(parse_int("-5", &v), 1);
@@ -174,7 +174,7 @@ TEST(CliUtil, ParseInt) {
  * parse_hex: hexadecimal without a prefix, in upper or lower case.
  */
 TEST(CliUtil, ParseHex) {
-    int32_t v = 0;
+    s32 v = 0;
     ASSERT_EQ(parse_hex("2E", &v), 1);
     EXPECT_EQ(v, 0x2E);
     ASSERT_EQ(parse_hex("ff", &v), 1);

@@ -44,13 +44,13 @@
 #define SHA_MSG_LENGTH_XP       (4 + 2 * FIELD_BYTES)
 #define SHA_MSG_LENGTH_2003     (3 + 2 * FIELD_BYTES_2003)
 
-#define NEXTSNBITS(field, n, offset)   (((QWORD)(field) >> (offset)) & ((1ULL << (n)) - 1))
+#define NEXTSNBITS(field, n, offset)   (((u64)(field) >> (offset)) & ((1ULL << (n)) - 1))
 #define FIRSTNBITS(field, n)           NEXTSNBITS((field), (n), 0)
 
-#define HIBYTES(field, bytes)          NEXTSNBITS((QWORD)(field), ((bytes) * 8), ((bytes) * 8))
-#define LOBYTES(field, bytes)          FIRSTNBITS((QWORD)(field), ((bytes) * 8))
+#define HIBYTES(field, bytes)          NEXTSNBITS((u64)(field), ((bytes) * 8), ((bytes) * 8))
+#define LOBYTES(field, bytes)          FIRSTNBITS((u64)(field), ((bytes) * 8))
 
-#define BYDWORD(n)                     ((DWORD)umskt::loadLE32(n))
+#define BYDWORD(n)                     ((u32)umskt::loadLE32(n))
 #define BITMASK(n)                     ((1ULL << (n)) - 1)
 
 enum {

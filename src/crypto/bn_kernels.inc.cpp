@@ -27,8 +27,8 @@
  * @param n0 The value -n^-1 mod 2^32.
  * @param nw The number of 32-bit limbs. It must be 32 or less.
  */
-void BN_KERNEL_FN(umskt_mont_mul)(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw) {
-    uint32_t tmp[34];
+void BN_KERNEL_FN(umskt_mont_mul)(u32 *r, const u32 *a, const u32 *b, const u32 *n, u32 n0, int nw) {
+    u32 tmp[34];
     int i;
     int j;
     int ge;
@@ -36,26 +36,26 @@ void BN_KERNEL_FN(umskt_mont_mul)(uint32_t *r, const uint32_t *a, const uint32_t
         tmp[i] = 0;
     }
     for (i = 0; i < nw; i++) {
-        uint64_t carry = 0;
-        uint32_t m;
+        u64 carry = 0;
+        u32 m;
         for (j = 0; j < nw; j++) {
-            carry += (uint64_t)tmp[j] + (uint64_t)a[j] * b[i];
-            tmp[j] = (uint32_t)carry;
+            carry += (u64)tmp[j] + (u64)a[j] * b[i];
+            tmp[j] = (u32)carry;
             carry >>= 32;
         }
         carry += tmp[nw];
-        tmp[nw] = (uint32_t)carry;
-        tmp[nw + 1] = (uint32_t)(carry >> 32);
+        tmp[nw] = (u32)carry;
+        tmp[nw + 1] = (u32)(carry >> 32);
         m = tmp[0] * n0;
         carry = 0;
         for (j = 0; j < nw; j++) {
-            carry += (uint64_t)tmp[j] + (uint64_t)m * n[j];
-            tmp[j] = (uint32_t)carry;
+            carry += (u64)tmp[j] + (u64)m * n[j];
+            tmp[j] = (u32)carry;
             carry >>= 32;
         }
         carry += tmp[nw];
-        tmp[nw] = (uint32_t)carry;
-        tmp[nw + 1] += (uint32_t)(carry >> 32);
+        tmp[nw] = (u32)carry;
+        tmp[nw + 1] += (u32)(carry >> 32);
         for (j = 0; j <= nw; j++) {
             tmp[j] = tmp[j + 1];
         }
@@ -74,11 +74,11 @@ void BN_KERNEL_FN(umskt_mont_mul)(uint32_t *r, const uint32_t *a, const uint32_t
         }
     }
     if (ge) {
-        uint32_t borrow = 0;
+        u32 borrow = 0;
         for (i = 0; i < nw; i++) {
-            uint64_t sub = (uint64_t)n[i] + borrow;
-            r[i] = (uint32_t)((uint64_t)tmp[i] - sub);
-            borrow = (uint64_t)tmp[i] < sub;
+            u64 sub = (u64)n[i] + borrow;
+            r[i] = (u32)((u64)tmp[i] - sub);
+            borrow = (u64)tmp[i] < sub;
         }
     } else {
         for (i = 0; i < nw; i++) {
@@ -100,7 +100,7 @@ void BN_KERNEL_FN(umskt_mont_mul)(uint32_t *r, const uint32_t *a, const uint32_t
  * @param b The second factor, bn limbs, least significant limb first.
  * @param bn The number of limbs in b.
  */
-void BN_KERNEL_FN(umskt_bn_mul_limbs)(uint32_t *r, const uint32_t *a, int an, const uint32_t *b, int bn) {
+void BN_KERNEL_FN(umskt_bn_mul_limbs)(u32 *r, const u32 *a, int an, const u32 *b, int bn) {
     int i;
     int j;
     int top = an + bn;
@@ -108,12 +108,12 @@ void BN_KERNEL_FN(umskt_bn_mul_limbs)(uint32_t *r, const uint32_t *a, int an, co
         r[i] = 0;
     }
     for (i = 0; i < an; i++) {
-        uint32_t carry = 0;
+        u32 carry = 0;
         for (j = 0; j < bn; j++) {
             // Shifts, not a union, so that the code is correct on big-endian processors.
-            uint64_t acc = (uint64_t)a[i] * b[j] + r[i + j] + carry;
-            r[i + j] = (uint32_t)acc;
-            carry = (uint32_t)(acc >> 32);
+            u64 acc = (u64)a[i] * b[j] + r[i + j] + carry;
+            r[i + j] = (u32)acc;
+            carry = (u32)(acc >> 32);
         }
         r[i + bn] = carry;
     }

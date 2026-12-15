@@ -29,15 +29,15 @@
  * @param byteSeq Receives the 16 bytes.
  * @param cdKey Product key. Dashes are ignored.
  */
-void PIDGEN3::unbase24(BYTE *byteSeq, const char *cdKey) {
-    BYTE pDecodedKey[PK_LENGTH + NULL_TERMINATOR]{};
+void PIDGEN3::unbase24(u8 *byteSeq, const char *cdKey) {
+    u8 pDecodedKey[PK_LENGTH + NULL_TERMINATOR]{};
     umskt::BigNum y;
 
     // Remove dashes from the CD-key and put it into a Base24 byte array.
     for (size_t i = 0, k = 0; cdKey[i] && k < PK_LENGTH; i++) {
         for (int j = 0; j < 24; j++) {
             if (cdKey[i] != '-' && cdKey[i] == pKeyCharset[j]) {
-                pDecodedKey[k++] = (BYTE)j;
+                pDecodedKey[k++] = (u8)j;
                 break;
             }
         }
@@ -63,7 +63,7 @@ void PIDGEN3::unbase24(BYTE *byteSeq, const char *cdKey) {
  * @param cdKey Receives 25 key characters and a terminator.
  * @param byteSeq The 16 bytes.
  */
-void PIDGEN3::base24(char *cdKey, BYTE *byteSeq) {
+void PIDGEN3::base24(char *cdKey, u8 *byteSeq) {
     umskt::BigNum z = umskt::BigNum::fromBytesLE(byteSeq, 16);
 
     // 25 key characters plus the terminator. Callers pass PK_LENGTH + NULL_TERMINATOR.
@@ -76,8 +76,8 @@ void PIDGEN3::base24(char *cdKey, BYTE *byteSeq) {
 /**
  * Convert a Base24 product key to the raw key value (two 64-bit words).
  */
-void PIDGEN3::unbase24(QWORD (&raw)[2], const char *cdKey) {
-    BYTE byteSeq[16];
+void PIDGEN3::unbase24(u64 (&raw)[2], const char *cdKey) {
+    u8 byteSeq[16];
     unbase24(byteSeq, cdKey);
     raw[0] = umskt::loadLE64(byteSeq);
     raw[1] = umskt::loadLE64(byteSeq + 8);
@@ -86,8 +86,8 @@ void PIDGEN3::unbase24(QWORD (&raw)[2], const char *cdKey) {
 /**
  * Convert a raw key value (two 64-bit words) to a Base24 product key.
  */
-void PIDGEN3::base24(char *cdKey, const QWORD (&raw)[2]) {
-    BYTE byteSeq[16];
+void PIDGEN3::base24(char *cdKey, const u64 (&raw)[2]) {
+    u8 byteSeq[16];
     umskt::storeLE64(byteSeq, raw[0]);
     umskt::storeLE64(byteSeq + 8, raw[1]);
     base24(cdKey, byteSeq);

@@ -8,7 +8,7 @@
 #define UMSKT_MINI_OPENSSL_H
 
 #include <stddef.h>
-#include <stdint.h>
+#include "../stdint_short.h"
 
 /* Values of the top and bottom arguments of BN_rand(). */
 #define BN_RAND_TOP_ANY    (-1)
@@ -20,7 +20,7 @@
 #define SHA_DIGEST_LENGTH 20
 
 /** One digit (limb) of a BIGNUM. */
-typedef uint32_t BN_ULONG;
+typedef u32 BN_ULONG;
 
 struct bignum_st;
 struct bn_ctx_st;

@@ -58,7 +58,7 @@ static void copyKey(char (&dst)[PK_LENGTH + NULL_TERMINATOR], const char *src) {
  * Base24 decode and encode of a known key must give the same key.
  */
 TEST(PIDGEN3, Base24RoundTrip) {
-    BYTE raw[16];
+    u8 raw[16];
     char key[PK_LENGTH + NULL_TERMINATOR];
 
     PIDGEN3::unbase24(raw, kKey1998);
@@ -74,7 +74,7 @@ TEST(PIDGEN3, Base24RoundTrip) {
  * Base24 decode must ignore dashes in the key.
  */
 TEST(PIDGEN3, Base24IgnoresDashes) {
-    BYTE a[16], b[16];
+    u8 a[16], b[16];
     PIDGEN3::unbase24(a, "7KWK7-9W7H4-T64D6-DB8V7-BW7MW");
     PIDGEN3::unbase24(b, kKey1998);
     EXPECT_TRUE(memcmp(a, b, sizeof(a)) == 0);
@@ -138,8 +138,8 @@ TEST(BINK1998, GenerateRoundTrip) {
     EXPECT_TRUE(c.loaded);
     for (int i = 0; i < kRoundTrips; i++) {
         char key[PK_LENGTH + NULL_TERMINATOR];
-        DWORD wantSerial = 640000000u + (DWORD)(i * 37311);
-        BOOL wantUpgrade = (i & 1);
+        u32 wantSerial = 640000000u + (u32)(i * 37311);
+        bool wantUpgrade = (i & 1);
         memset(key, 0, sizeof(key));
         EXPECT_TRUE(PIDGEN3::BINK1998::Generate(c.curve, wantSerial, wantUpgrade, key));
         EXPECT_TRUE(PIDGEN3::BINK1998::Verify(c.curve, key));
@@ -197,17 +197,17 @@ TEST(BINK2002, RejectInvalidKey) {
 TEST(BINK2002, GenerateRoundTrip) {
     LoadedCurve c(kBink54);
     EXPECT_TRUE(c.loaded);
-    const DWORD serMin = 500000, serMax = 999999;
+    const u32 serMin = 500000, serMax = 999999;
     for (int i = 0; i < kRoundTrips; i++) {
         char key[PK_LENGTH + NULL_TERMINATOR];
-        DWORD wantChannel = 100 + (DWORD)i * 50;
-        DWORD wantAuth = (DWORD)(i * 61) & 0x3FF;
-        BOOL wantUpgrade = (i & 1);
+        u32 wantChannel = 100 + (u32)i * 50;
+        u32 wantAuth = (u32)(i * 61) & 0x3FF;
+        bool wantUpgrade = (i & 1);
         memset(key, 0, sizeof(key));
         EXPECT_TRUE(PIDGEN3::BINK2002::Generate(c.curve, wantChannel, wantAuth, wantUpgrade,
                                               serMin, serMax, key));
 
-        DWORD serial = 0xFFFFFFFFu;
+        u32 serial = 0xFFFFFFFFu;
         EXPECT_TRUE(PIDGEN3::BINK2002::Verify(c.curve, &serial, key));
         EXPECT_TRUE(serial >= serMin && serial <= serMax);
 
@@ -241,7 +241,7 @@ TYPED_TEST_SUITE(KeyLayoutTest, KeyLayouts);
  * same raw value for many pseudo-random keys of up to 114 bits.
  */
 TYPED_TEST(KeyLayoutTest, RawRoundTrip) {
-    QWORD state = 0x9E3779B97F4A7C15ULL;
+    u64 state = 0x9E3779B97F4A7C15ULL;
     for (int i = 0; i < 2000; i++) {
         // xorshift64: a deterministic source of test bits.
         state ^= state << 13;

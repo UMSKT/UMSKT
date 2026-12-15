@@ -33,10 +33,10 @@ class PIDGEN3::BINK1998 : public PIDGEN3::Scheme<PIDGEN3::BINK1998> {
 public:
     /** The fields of a BINK1998 key. */
     struct Fields {
-        BOOL upgrade;     /**< Upgrade bit. */
-        DWORD serial;     /**< Serial (30 bits): channel ID * 1000000 + sequence. */
-        DWORD hash;       /**< Hash e (28 bits). */
-        QWORD signature;  /**< Signature s (55 bits). */
+        bool upgrade;     /**< Upgrade bit. */
+        u32 serial;     /**< Serial (30 bits): channel ID * 1000000 + sequence. */
+        u32 hash;       /**< Hash e (28 bits). */
+        u64 signature;  /**< Signature s (55 bits). */
     };
 
     /** Size in bits of the curve field. */
@@ -99,8 +99,8 @@ public:
      */
     static bool Generate(
             const PIDGEN3::Curve &curve,
-               DWORD pSerial,
-                BOOL pUpgrade,
+               u32 pSerial,
+                bool pUpgrade,
                 char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 };

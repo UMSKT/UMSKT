@@ -498,11 +498,11 @@ int EC_POINT_mul(const EC_GROUP *group, EC_POINT *r, const BIGNUM *n, const EC_P
 }
 
 unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
-    uint32_t h0 = 0x67452301u;
-    uint32_t h1 = 0xEFCDAB89u;
-    uint32_t h2 = 0x98BADCFEu;
-    uint32_t h3 = 0x10325476u;
-    uint32_t h4 = 0xC3D2E1F0u;
+    u32 h0 = 0x67452301u;
+    u32 h1 = 0xEFCDAB89u;
+    u32 h2 = 0x98BADCFEu;
+    u32 h3 = 0x10325476u;
+    u32 h4 = 0xC3D2E1F0u;
     size_t bit_len_hi;
     size_t bit_len_lo;
     size_t total;
@@ -512,17 +512,17 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
     if (!md) {
         return NULL;
     }
-    bit_len_lo = (size_t)(((uint64_t)n << 3) & 0xFFFFFFFFu);
-    bit_len_hi = (size_t)((uint64_t)n >> 29);
+    bit_len_lo = (size_t)(((u64)n << 3) & 0xFFFFFFFFu);
+    bit_len_hi = (size_t)((u64)n >> 29);
     while (offset + 64 <= n) {
-        uint32_t w[80];
-        uint32_t a, b, c, e, f, temp;
-        uint32_t k;
+        u32 w[80];
+        u32 a, b, c, e, f, temp;
+        u32 k;
         for (i = 0; i < 16; i++) {
-            w[i] = ((uint32_t)d[offset + i * 4] << 24) | ((uint32_t)d[offset + i * 4 + 1] << 16) | ((uint32_t)d[offset + i * 4 + 2] << 8) | (uint32_t)d[offset + i * 4 + 3];
+            w[i] = ((u32)d[offset + i * 4] << 24) | ((u32)d[offset + i * 4 + 1] << 16) | ((u32)d[offset + i * 4 + 2] << 8) | (u32)d[offset + i * 4 + 3];
         }
         for (i = 16; i < 80; i++) {
-            uint32_t x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+            u32 x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
             w[i] = (x << 1) | (x >> 31);
         }
         a = h0;
@@ -531,7 +531,7 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
         e = h3;
         f = h4;
         for (i = 0; i < 80; i++) {
-            uint32_t fmix;
+            u32 fmix;
             if (i < 20) {
                 fmix = (b & c) | ((~b) & e);
                 k = 0x5A827999u;
@@ -566,13 +566,13 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
     }
     block[total] = 0x80;
     if (total >= 56) {
-        uint32_t w[80];
-        uint32_t a, b, c, e, f, temp;
+        u32 w[80];
+        u32 a, b, c, e, f, temp;
         for (i = 0; i < 16; i++) {
             w[i] = umskt::loadBE32(block + i * 4);
         }
         for (i = 16; i < 80; i++) {
-            uint32_t x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+            u32 x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
             w[i] = (x << 1) | (x >> 31);
         }
         a = h0;
@@ -581,8 +581,8 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
         e = h3;
         f = h4;
         for (i = 0; i < 80; i++) {
-            uint32_t fmix;
-            uint32_t k;
+            u32 fmix;
+            u32 k;
             if (i < 20) {
                 fmix = (b & c) | ((~b) & e);
                 k = 0x5A827999u;
@@ -610,16 +610,16 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
         h4 += f;
         memset(block, 0, sizeof(block));
     }
-    umskt::storeBE32(block + 56, (uint32_t)bit_len_hi);
-    umskt::storeBE32(block + 60, (uint32_t)bit_len_lo);
+    umskt::storeBE32(block + 56, (u32)bit_len_hi);
+    umskt::storeBE32(block + 60, (u32)bit_len_lo);
     {
-        uint32_t w[80];
-        uint32_t a, b, c, e, f, temp;
+        u32 w[80];
+        u32 a, b, c, e, f, temp;
         for (i = 0; i < 16; i++) {
             w[i] = umskt::loadBE32(block + i * 4);
         }
         for (i = 16; i < 80; i++) {
-            uint32_t x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+            u32 x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
             w[i] = (x << 1) | (x >> 31);
         }
         a = h0;
@@ -628,8 +628,8 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
         e = h3;
         f = h4;
         for (i = 0; i < 80; i++) {
-            uint32_t fmix;
-            uint32_t k;
+            u32 fmix;
+            u32 k;
             if (i < 20) {
                 fmix = (b & c) | ((~b) & e);
                 k = 0x5A827999u;

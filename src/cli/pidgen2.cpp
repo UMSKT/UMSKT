@@ -15,9 +15,9 @@
  * @param high Highest value. It must not be less than low.
  * @return A random number from low to high.
  */
-static DWORD random_in_range(DWORD low, DWORD high) {
-    DWORD value = 0;
-    umskt::Random::bytes((BYTE *)&value, sizeof(value));
+static u32 random_in_range(u32 low, u32 high) {
+    u32 value = 0;
+    umskt::Random::bytes((u8 *)&value, sizeof(value));
     return low + value % (high - low + 1);
 }
 
@@ -93,13 +93,13 @@ static int validate_pidgen2(const Options *options) {
 static int generate_pidgen2(const Options *options) {
     PIDGEN2::KeyInfo info;
     char key[PIDGEN2::KEY_BUFFER_SIZE];
-    DWORD serialMax = (DWORD)options->serialMax;
+    u32 serialMax = (u32)options->serialMax;
     bool oem = options->pidgen2Type == PIDGEN2::KEY_OEM;
 
     memset(&info, 0, sizeof(info));
     info.type = (PIDGEN2::KeyType)options->pidgen2Type;
 
-    if (!oem && (options->channelID < 0 || !PIDGEN2::isValidSite((DWORD)options->channelID))) {
+    if (!oem && (options->channelID < 0 || !PIDGEN2::isValidSite((u32)options->channelID))) {
         out_text("ERROR: the site ID must be 000 to 998, and not 333, 444, 555, 666, 777 or 888\n");
         return 1;
     }
@@ -120,8 +120,8 @@ static int generate_pidgen2(const Options *options) {
     }
 
     for (int i = 0; i < options->numKeys; i++) {
-        info.site = (DWORD)options->channelID;
-        info.serial = random_in_range((DWORD)options->serialMin, serialMax);
+        info.site = (u32)options->channelID;
+        info.serial = random_in_range((u32)options->serialMin, serialMax);
         if (oem) {
             info.day = random_in_range(1, PIDGEN2::MAX_DAY);
             info.year = PIDGEN2::OEMYearAt(random_in_range(0, 255));

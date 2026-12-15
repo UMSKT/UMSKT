@@ -19,7 +19,7 @@
 #ifndef UMSKT_WIDE_MUL_H
 #define UMSKT_WIDE_MUL_H
 
-#include <stdint.h>
+#include "../stdint_short.h"
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #include <intrin.h>
@@ -40,7 +40,7 @@ namespace umskt {
 /**
  * Multiply two 64-bit numbers and get the 128-bit product.
  *
- * The function uses unsigned __int128 where the compiler has it, the MSVC
+ * The function uses u128 where the compiler has it, the MSVC
  * intrinsics on x64 and ARM64, and 32-bit parts on other processors.
  *
  * @param a The first factor.
@@ -48,11 +48,11 @@ namespace umskt {
  * @param hi Receives the upper 64 bits of the product.
  * @return The lower 64 bits of the product.
  */
-inline uint64_t mul128(uint64_t a, uint64_t b, uint64_t *hi) {
+inline u64 mul128(u64 a, u64 b, u64 *hi) {
 #if UMSKT_NATIVE_MUL128 && defined(__SIZEOF_INT128__)
-    unsigned __int128 r = (unsigned __int128)a * b;
-    *hi = (uint64_t)(r >> 64);
-    return (uint64_t)r;
+    u128 r = (u128)a * b;
+    *hi = (u64)(r >> 64);
+    return (u64)r;
 #elif UMSKT_NATIVE_MUL128 && defined(_MSC_VER) && (defined(_M_AMD64) || defined(_M_X64))
     return _umul128(a, b, hi);
 #elif UMSKT_NATIVE_MUL128 && defined(_MSC_VER) && defined(_M_ARM64)
@@ -60,14 +60,14 @@ inline uint64_t mul128(uint64_t a, uint64_t b, uint64_t *hi) {
     return a * b;
 #else
     // a * b = ah * bh * 2^64 + (ah * bl + al * bh) * 2^32 + al * bl
-    uint64_t ah = a >> 32, al = a & 0xFFFFFFFFu;
-    uint64_t bh = b >> 32, bl = b & 0xFFFFFFFFu;
-    uint64_t ad = ah * bl;
-    uint64_t bd = al * bl;
-    uint64_t adbc = ad + al * bh;
-    uint64_t adbc_carry = adbc < ad ? 1 : 0;
-    uint64_t lo = bd + (adbc << 32);
-    uint64_t lo_carry = lo < bd ? 1 : 0;
+    u64 ah = a >> 32, al = a & 0xFFFFFFFFu;
+    u64 bh = b >> 32, bl = b & 0xFFFFFFFFu;
+    u64 ad = ah * bl;
+    u64 bd = al * bl;
+    u64 adbc = ad + al * bh;
+    u64 adbc_carry = adbc < ad ? 1 : 0;
+    u64 lo = bd + (adbc << 32);
+    u64 lo_carry = lo < bd ? 1 : 0;
     *hi = ah * bh + (adbc >> 32) + (adbc_carry << 32) + lo_carry;
     return lo;
 #endif
@@ -79,7 +79,7 @@ inline uint64_t mul128(uint64_t a, uint64_t b, uint64_t *hi) {
  * @param x The number. It must not be 0.
  * @return The number of zero bits above the highest set bit (0 to 63).
  */
-inline int clz64(uint64_t x) {
+inline int clz64(u64 x) {
 #if defined(__GNUC__) || defined(__clang__)
     return __builtin_clzll(x);
 #else
@@ -107,27 +107,27 @@ inline int clz64(uint64_t x) {
  * @param rem Receives the remainder.
  * @return The quotient.
  */
-inline uint64_t div128(uint64_t hi, uint64_t lo, uint64_t d, uint64_t *rem) {
+inline u64 div128(u64 hi, u64 lo, u64 d, u64 *rem) {
 #if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
-    uint64_t q, r;
+    u64 q, r;
     __asm__("divq %4" : "=a"(q), "=d"(r) : "a"(lo), "d"(hi), "rm"(d));
     *rem = r;
     return q;
 #elif defined(_MSC_VER) && !defined(__clang__) && (defined(_M_X64) || defined(_M_AMD64))
     return _udiv128(hi, lo, d, rem);
 #else
-    const uint64_t b = 0x100000000ull;
+    const u64 b = 0x100000000ull;
     // Normalize: the top bit of the divisor must be set.
     int s = clz64(d);
     d <<= s;
-    uint64_t un32 = s ? (hi << s) | (lo >> (64 - s)) : hi;
-    uint64_t un10 = lo << s;
-    uint64_t vn1 = d >> 32, vn0 = d & 0xFFFFFFFFu;
-    uint64_t un1 = un10 >> 32, un0 = un10 & 0xFFFFFFFFu;
+    u64 un32 = s ? (hi << s) | (lo >> (64 - s)) : hi;
+    u64 un10 = lo << s;
+    u64 vn1 = d >> 32, vn0 = d & 0xFFFFFFFFu;
+    u64 un1 = un10 >> 32, un0 = un10 & 0xFFFFFFFFu;
 
     // First quotient digit.
-    uint64_t q1 = un32 / vn1;
-    uint64_t rhat = un32 - q1 * vn1;
+    u64 q1 = un32 / vn1;
+    u64 rhat = un32 - q1 * vn1;
     while (q1 >= b || q1 * vn0 > b * rhat + un1) {
         q1--;
         rhat += vn1;
@@ -135,10 +135,10 @@ inline uint64_t div128(uint64_t hi, uint64_t lo, uint64_t d, uint64_t *rem) {
             break;
         }
     }
-    uint64_t un21 = un32 * b + un1 - q1 * d;
+    u64 un21 = un32 * b + un1 - q1 * d;
 
     // Second quotient digit.
-    uint64_t q0 = un21 / vn1;
+    u64 q0 = un21 / vn1;
     rhat = un21 - q0 * vn1;
     while (q0 >= b || q0 * vn0 > b * rhat + un0) {
         q0--;

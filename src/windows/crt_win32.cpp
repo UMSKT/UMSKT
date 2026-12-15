@@ -11,7 +11,7 @@
 #include <windows.h>
 #include <stdarg.h>
 #include <stddef.h>
-#include <stdint.h>
+#include "../stdint_short.h"
 
 extern int main(int argc, char **argv);
 
@@ -382,11 +382,11 @@ extern "C" __attribute__((naked)) void __chkstk_ms(void) {
  * @param rlo Receives the low 32 bits of the remainder.
  * @param rhi Receives the high 32 bits of the remainder.
  */
-static void udivmod64(uint32_t nlo, uint32_t nhi, uint32_t dlo, uint32_t dhi, uint32_t *qlo, uint32_t *qhi, uint32_t *rlo, uint32_t *rhi) {
-    uint32_t ql = 0;
-    uint32_t qh = 0;
-    uint32_t rl = 0;
-    uint32_t rh = 0;
+static void udivmod64(u32 nlo, u32 nhi, u32 dlo, u32 dhi, u32 *qlo, u32 *qhi, u32 *rlo, u32 *rhi) {
+    u32 ql = 0;
+    u32 qh = 0;
+    u32 rl = 0;
+    u32 rh = 0;
     int bit;
     if (dlo == 0 && dhi == 0) {
         *qlo = 0;
@@ -396,13 +396,13 @@ static void udivmod64(uint32_t nlo, uint32_t nhi, uint32_t dlo, uint32_t dhi, ui
         return;
     }
     for (bit = 63; bit >= 0; bit--) {
-        uint32_t src = bit >= 32 ? nhi : nlo;
-        uint32_t src_bit = (src >> (bit >= 32 ? bit - 32 : bit)) & 1u;
+        u32 src = bit >= 32 ? nhi : nlo;
+        u32 src_bit = (src >> (bit >= 32 ? bit - 32 : bit)) & 1u;
         rh = (rh << 1) | (rl >> 31);
         rl = (rl << 1) | src_bit;
         if (rh > dhi || (rh == dhi && rl >= dlo)) {
-            uint32_t new_rl = rl - dlo;
-            uint32_t borrow = rl < dlo;
+            u32 new_rl = rl - dlo;
+            u32 borrow = rl < dlo;
             rh = rh - dhi - borrow;
             rl = new_rl;
             if (bit >= 32) {
@@ -426,9 +426,9 @@ static void udivmod64(uint32_t nlo, uint32_t nhi, uint32_t dlo, uint32_t dhi, ui
 extern "C" unsigned long long __udivdi3(unsigned long long n, unsigned long long d) {
     union {
         unsigned long long v;
-        uint32_t p[2];
+        u32 p[2];
     } N, D, Q;
-    uint32_t rlo, rhi;
+    u32 rlo, rhi;
     N.v = n;
     D.v = d;
     udivmod64(N.p[0], N.p[1], D.p[0], D.p[1], &Q.p[0], &Q.p[1], &rlo, &rhi);
@@ -443,9 +443,9 @@ extern "C" unsigned long long __udivdi3(unsigned long long n, unsigned long long
 extern "C" unsigned long long __umoddi3(unsigned long long n, unsigned long long d) {
     union {
         unsigned long long v;
-        uint32_t p[2];
+        u32 p[2];
     } N, D, R;
-    uint32_t qlo, qhi;
+    u32 qlo, qhi;
     N.v = n;
     D.v = d;
     udivmod64(N.p[0], N.p[1], D.p[0], D.p[1], &qlo, &qhi, &R.p[0], &R.p[1]);
@@ -519,16 +519,16 @@ extern "C" long long __moddi3(long long a, long long b) {
 extern "C" long long __muldi3(long long a, long long b) {
     union {
         unsigned long long v;
-        uint32_t p[2];
+        u32 p[2];
     } A, B, R;
-    uint64_t low;
-    uint64_t mid;
+    u64 low;
+    u64 mid;
     A.v = (unsigned long long)a;
     B.v = (unsigned long long)b;
-    low = (uint64_t)A.p[0] * B.p[0];
-    mid = (low >> 32) + (uint64_t)A.p[0] * B.p[1] + (uint64_t)A.p[1] * B.p[0];
-    R.p[0] = (uint32_t)low;
-    R.p[1] = (uint32_t)mid;
+    low = (u64)A.p[0] * B.p[0];
+    mid = (low >> 32) + (u64)A.p[0] * B.p[1] + (u64)A.p[1] * B.p[0];
+    R.p[0] = (u32)low;
+    R.p[1] = (u32)mid;
     return (long long)R.v;
 }
 
@@ -540,7 +540,7 @@ extern "C" long long __muldi3(long long a, long long b) {
 extern "C" unsigned long long __lshrdi3(unsigned long long value, int amount) {
     union {
         unsigned long long v;
-        uint32_t p[2];
+        u32 p[2];
     } u;
     u.v = value;
     if (amount <= 0) {
@@ -569,7 +569,7 @@ extern "C" unsigned long long __lshrdi3(unsigned long long value, int amount) {
 extern "C" unsigned long long __ashldi3(unsigned long long value, int amount) {
     union {
         unsigned long long v;
-        uint32_t p[2];
+        u32 p[2];
     } u;
     u.v = value;
     if (amount <= 0) {
@@ -598,11 +598,11 @@ extern "C" unsigned long long __ashldi3(unsigned long long value, int amount) {
 extern "C" long long __ashrdi3(long long value, int amount) {
     union {
         unsigned long long v;
-        uint32_t p[2];
+        u32 p[2];
     } u;
-    uint32_t lo;
-    uint32_t hi;
-    uint32_t sign;
+    u32 lo;
+    u32 hi;
+    u32 sign;
     u.v = (unsigned long long)value;
     lo = u.p[0];
     hi = u.p[1];
@@ -616,12 +616,12 @@ extern "C" long long __ashrdi3(long long value, int amount) {
         return (long long)u.v;
     }
     if (amount >= 32) {
-        u.p[0] = (uint32_t)((int32_t)hi >> (amount - 32));
+        u.p[0] = (u32)((s32)hi >> (amount - 32));
         u.p[1] = sign ? 0xFFFFFFFFu : 0;
         return (long long)u.v;
     }
     u.p[0] = (lo >> amount) | (hi << (32 - amount));
-    u.p[1] = (uint32_t)((int32_t)hi >> amount);
+    u.p[1] = (u32)((s32)hi >> amount);
     return (long long)u.v;
 }
 #elif defined(__x86_64__)

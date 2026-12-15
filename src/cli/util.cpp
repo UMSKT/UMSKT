@@ -50,8 +50,8 @@ void upper_copy(char *dst, const char *src, int cap) {
  * @param out Receives the value.
  * @return 1 if one or more digits were found, else 0.
  */
-int parse_int(const char *text, int32_t *out) {
-    int32_t value = 0;
+int parse_int(const char *text, s32 *out) {
+    s32 value = 0;
     int any = 0;
     int neg = 0;
     if (!text || !*text) {
@@ -81,8 +81,8 @@ int parse_int(const char *text, int32_t *out) {
  * @param out Receives the value.
  * @return 1 if one or more digits were found, else 0.
  */
-int parse_hex(const char *text, int32_t *out) {
-    int32_t value = 0;
+int parse_hex(const char *text, s32 *out) {
+    s32 value = 0;
     int any = 0;
     if (!text) {
         return 0;
@@ -153,8 +153,8 @@ char *read_all(const char *path, JsonLength *length) {
     size_t size;
 #ifdef UMSKT_FREESTANDING
     void *file;
-    uint32_t read = 0;
-    uint32_t file_size;
+    u32 read = 0;
+    u32 file_size;
     file = CreateFileA(path, UMSKT_GENERIC_READ, UMSKT_FILE_SHARE_READ, NULL, UMSKT_OPEN_EXISTING, UMSKT_FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == UMSKT_INVALID_HANDLE) {
         return NULL;
@@ -170,7 +170,7 @@ char *read_all(const char *path, JsonLength *length) {
         CloseHandle(file);
         return NULL;
     }
-    if (!ReadFile(file, data, (uint32_t)size, &read, NULL) || read != (uint32_t)size) {
+    if (!ReadFile(file, data, (u32)size, &read, NULL) || read != (u32)size) {
         free(data);
         CloseHandle(file);
         return NULL;
@@ -257,7 +257,7 @@ int read_stdin(char *dst, int cap) {
     }
     while (used + 1 < cap) {
         char ch;
-        uint32_t read = 0;
+        u32 read = 0;
         if (!ReadFile(input, &ch, 1, &read, NULL) || read == 0) {
             break;
         }

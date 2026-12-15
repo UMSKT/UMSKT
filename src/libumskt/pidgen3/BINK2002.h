@@ -34,12 +34,12 @@ class PIDGEN3::BINK2002 : public PIDGEN3::Scheme<PIDGEN3::BINK2002> {
 public:
     /** The fields of a BINK2002 key. */
     struct Fields {
-        BOOL upgrade;     /**< Upgrade bit. */
-        DWORD channelID;  /**< Channel ID (10 bits). */
-        DWORD hash;       /**< Hash (31 bits). */
-        QWORD signature;  /**< Signature s (62 bits). */
-        DWORD authInfo;   /**< AuthInfo (10 bits). */
-        DWORD serial;     /**< Serial (20 bits). Not in the key: checkPoint sets it. */
+        bool upgrade;     /**< Upgrade bit. */
+        u32 channelID;  /**< Channel ID (10 bits). */
+        u32 hash;       /**< Hash (31 bits). */
+        u64 signature;  /**< Signature s (62 bits). */
+        u32 authInfo;   /**< AuthInfo (10 bits). */
+        u32 serial;     /**< Serial (20 bits). Not in the key: checkPoint sets it. */
     };
 
     /** Size in bits of the curve field. */
@@ -101,7 +101,7 @@ public:
      */
     static bool Verify(
             const PIDGEN3::Curve &curve,
-               DWORD *pSerial,
+               u32 *pSerial,
                 const char (&cdKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 
@@ -119,11 +119,11 @@ public:
      */
     static bool Generate(
             const PIDGEN3::Curve &curve,
-               DWORD pChannelID,
-               DWORD pAuthInfo,
-                BOOL pUpgrade,
-               DWORD serMin,
-               DWORD serMax,
+               u32 pChannelID,
+               u32 pAuthInfo,
+                bool pUpgrade,
+               u32 serMin,
+               u32 serMax,
                 char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 };

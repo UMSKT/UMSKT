@@ -23,10 +23,11 @@
 #ifndef UMSKT_TYPEDEFS_H
 #define UMSKT_TYPEDEFS_H
 
-// C headers, not <cstdint> and the other C++ forms: the clang-retro FreeBSD
+// C headers, not <cstdbool> and the other C++ forms: the clang-retro FreeBSD
 // sysroot has no C++ standard library headers.
-#include <stdint.h>
 #include <stdbool.h>
+
+#include "stdint_short.h"
 
 #ifdef DEBUG
 #include <assert.h>
@@ -38,16 +39,5 @@
 
 // The C interface of the library is in include/umskt/umskt.h (UMSKT_API).
 // The C++ classes are internal and are not exported.
-
-// Type definitions
-typedef bool     BOOL;
-typedef uint8_t  BYTE;
-typedef uint16_t WORD;
-typedef uint32_t DWORD;
-typedef uint64_t QWORD;
-
-#ifdef __SIZEOF_INT128__
-typedef unsigned __int128 OWORD;
-#endif
 
 #endif //UMSKT_TYPEDEFS_H

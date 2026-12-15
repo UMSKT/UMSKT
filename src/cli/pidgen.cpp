@@ -13,7 +13,7 @@
  *
  * @param pid Serial value: channel ID * 1000000 + sequence.
  */
-static void print_id(DWORD *pid) {
+static void print_id(u32 *pid) {
     char raw[12];
     char b[6];
     char c[8];
@@ -267,12 +267,12 @@ int run_bink1998_generate(Options *options, const char *json, JsonLength length)
     if (status != 0) {
         return status;
     }
-    DWORD nRaw = (DWORD)options->channelID * 1000000u;
+    u32 nRaw = (u32)options->channelID * 1000000u;
     if ((options->serialMin == options->serialMax) && options->serialSet) {
-        nRaw += (DWORD)(options->serialMin % 1000000);
+        nRaw += (u32)(options->serialMin % 1000000);
     } else {
         int oRaw = (int)umskt::BigNum::random(19).low64();
-        nRaw += (DWORD)(options->serialMin + (oRaw % (options->serialMax - options->serialMin + 1)));
+        nRaw += (u32)(options->serialMin + (oRaw % (options->serialMax - options->serialMin + 1)));
     }
     if (options->verbose) {
         print_id(&nRaw);
@@ -303,14 +303,14 @@ int run_bink2002_generate(Options *options, const char *json, JsonLength length)
     }
     // Generate one key with a new random AuthInfo value.
     return generate_keys<PIDGEN3::BINK2002>(options, bink, [&](char (&pKey)[PK_LENGTH + NULL_TERMINATOR]) {
-        BYTE bytes[4] = {0, 0, 0, 0};
+        u8 bytes[4] = {0, 0, 0, 0};
         umskt::Random::bytes(bytes, 4);
-        DWORD pAuthInfo = umskt::loadLE32(bytes) & BITMASK(10);
+        u32 pAuthInfo = umskt::loadLE32(bytes) & BITMASK(10);
         if (options->verbose) {
             outf("> AuthInfo: %u\n", pAuthInfo);
         }
-        return PIDGEN3::BINK2002::Generate(bink, (DWORD)options->channelID, pAuthInfo, options->upgrade,
-                                           (DWORD)options->serialMin, (DWORD)options->serialMax, pKey);
+        return PIDGEN3::BINK2002::Generate(bink, (u32)options->channelID, pAuthInfo, options->upgrade,
+                                           (u32)options->serialMin, (u32)options->serialMax, pKey);
     });
 }
 

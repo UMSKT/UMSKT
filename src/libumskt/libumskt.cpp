@@ -144,7 +144,7 @@ int PIDGEN3_BINK1998_Verify(const PIDGEN3_Curve *curve, const char *key) {
 /**
  * Generate a BINK1998 product key.
  */
-int PIDGEN3_BINK1998_Generate(const PIDGEN3_Curve *curve, uint32_t serial, int upgrade,
+int PIDGEN3_BINK1998_Generate(const PIDGEN3_Curve *curve, u32 serial, int upgrade,
                               char keyOut[UMSKT_PK_BUFFER_SIZE]) {
     char pKey[PK_LENGTH + NULL_TERMINATOR] = {0};
     if (!curve || !keyOut) {
@@ -160,9 +160,9 @@ int PIDGEN3_BINK1998_Generate(const PIDGEN3_Curve *curve, uint32_t serial, int u
 /**
  * Validate a BINK2002 product key.
  */
-int PIDGEN3_BINK2002_Verify(const PIDGEN3_Curve *curve, uint32_t *serialOut, const char *key) {
+int PIDGEN3_BINK2002_Verify(const PIDGEN3_Curve *curve, u32 *serialOut, const char *key) {
     char pKey[PK_LENGTH + NULL_TERMINATOR];
-    DWORD serial = 0;
+    u32 serial = 0;
     int valid;
     if (!curve || !key) {
         return 0;
@@ -178,8 +178,8 @@ int PIDGEN3_BINK2002_Verify(const PIDGEN3_Curve *curve, uint32_t *serialOut, con
 /**
  * Generate a BINK2002 product key.
  */
-int PIDGEN3_BINK2002_Generate(const PIDGEN3_Curve *curve, uint32_t channelID, uint32_t authInfo,
-                              int upgrade, uint32_t serialMin, uint32_t serialMax,
+int PIDGEN3_BINK2002_Generate(const PIDGEN3_Curve *curve, u32 channelID, u32 authInfo,
+                              int upgrade, u32 serialMin, u32 serialMax,
                               char keyOut[UMSKT_PK_BUFFER_SIZE]) {
     char pKey[PK_LENGTH + NULL_TERMINATOR] = {0};
     if (!curve || !keyOut) {

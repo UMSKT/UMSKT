@@ -15,8 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef void (*umskt_mont_mul_fn)(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw);
-typedef void (*umskt_bn_mul_limbs_fn)(uint32_t *r, const uint32_t *a, int an, const uint32_t *b, int bn);
+typedef void (*umskt_mont_mul_fn)(u32 *r, const u32 *a, const u32 *b, const u32 *n, u32 n0, int nw);
+typedef void (*umskt_bn_mul_limbs_fn)(u32 *r, const u32 *a, int an, const u32 *b, int bn);
 
 static umskt_mont_mul_fn g_mont_mul = umskt_mont_mul_scalar;
 #if UMSKT_NATIVE_MUL128
@@ -68,7 +68,7 @@ static void bn_dispatch_ensure(void) {
 }
 
 struct bignum_st {
-    uint32_t *d;
+    u32 *d;
     int top;
     int dmax;
     int neg;
@@ -90,7 +90,7 @@ struct bn_ctx_st {
  */
 static int bn_wexpand(BIGNUM *a, int words) {
     int next;
-    uint32_t *grown;
+    u32 *grown;
     if (words <= a->dmax) {
         return 1;
     }
@@ -98,11 +98,11 @@ static int bn_wexpand(BIGNUM *a, int words) {
     while (next < words) {
         next *= 2;
     }
-    grown = (uint32_t *)realloc(a->d, (size_t)next * sizeof(uint32_t));
+    grown = (u32 *)realloc(a->d, (size_t)next * sizeof(u32));
     if (!grown) {
         return 0;
     }
-    memset(grown + a->dmax, 0, (size_t)(next - a->dmax) * sizeof(uint32_t));
+    memset(grown + a->dmax, 0, (size_t)(next - a->dmax) * sizeof(u32));
     a->d = grown;
     a->dmax = next;
     return 1;
@@ -129,7 +129,7 @@ BIGNUM *BN_new(void) {
     if (!a) {
         return NULL;
     }
-    a->d = (uint32_t *)calloc(4, sizeof(uint32_t));
+    a->d = (u32 *)calloc(4, sizeof(u32));
     if (!a->d) {
         free(a);
         return NULL;
@@ -217,7 +217,7 @@ int BN_is_odd(const BIGNUM *a) {
 }
 
 int BN_num_bits(const BIGNUM *a) {
-    uint32_t word;
+    u32 word;
     int bits;
     if (a->top == 0) {
         return 0;
@@ -299,7 +299,7 @@ static int bn_lshift_raw(BIGNUM *r, const BIGNUM *a, int n) {
     int words;
     int bits;
     int i;
-    uint32_t carry;
+    u32 carry;
     if (a->top == 0 || n == 0) {
         return BN_copy(r, a);
     }
@@ -319,7 +319,7 @@ static int bn_lshift_raw(BIGNUM *r, const BIGNUM *a, int n) {
     } else {
         carry = 0;
         for (i = 0; i < a->top; i++) {
-            uint32_t value = a->d[i];
+            u32 value = a->d[i];
             r->d[i + words] = (value << bits) | carry;
             carry = value >> (32 - bits);
         }
@@ -351,12 +351,12 @@ int BN_lshift(BIGNUM *r, const BIGNUM *a, int n) {
 
 int BN_rshift1(BIGNUM *r, const BIGNUM *a) {
     int i;
-    uint32_t carry = 0;
+    u32 carry = 0;
     if (r != a && !BN_copy(r, a)) {
         return 0;
     }
     for (i = r->top - 1; i >= 0; i--) {
-        uint32_t next = r->d[i] & 1u;
+        u32 next = r->d[i] & 1u;
         r->d[i] = (r->d[i] >> 1) | (carry << 31);
         carry = next;
     }
@@ -378,7 +378,7 @@ static int bn_uadd(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     const BIGNUM *longer = a;
     const BIGNUM *shorter = b;
     int i;
-    uint32_t carry = 0;
+    u32 carry = 0;
     if (longer->top < shorter->top) {
         longer = b;
         shorter = a;
@@ -387,14 +387,14 @@ static int bn_uadd(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
         return 0;
     }
     for (i = 0; i < shorter->top; i++) {
-        uint64_t sum = (uint64_t)longer->d[i] + shorter->d[i] + carry;
-        r->d[i] = (uint32_t)sum;
-        carry = (uint32_t)(sum >> 32);
+        u64 sum = (u64)longer->d[i] + shorter->d[i] + carry;
+        r->d[i] = (u32)sum;
+        carry = (u32)(sum >> 32);
     }
     for (; i < longer->top; i++) {
-        uint64_t sum = (uint64_t)longer->d[i] + carry;
-        r->d[i] = (uint32_t)sum;
-        carry = (uint32_t)(sum >> 32);
+        u64 sum = (u64)longer->d[i] + carry;
+        r->d[i] = (u32)sum;
+        carry = (u32)(sum >> 32);
     }
     r->d[i] = carry;
     r->top = longer->top + (carry ? 1 : 0);
@@ -418,21 +418,21 @@ static int bn_uadd(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
 static int bn_usub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     int i;
     int top = a->top;
-    uint32_t borrow = 0;
+    u32 borrow = 0;
     if (!bn_wexpand(r, a->top > 0 ? a->top : 1)) {
         return 0;
     }
     for (i = 0; i < b->top; i++) {
-        uint32_t av = a->d[i];
-        uint32_t diff = av - b->d[i];
-        uint32_t borrow1 = av < b->d[i];
-        uint32_t diff2 = diff - borrow;
-        uint32_t borrow2 = diff < borrow;
+        u32 av = a->d[i];
+        u32 diff = av - b->d[i];
+        u32 borrow1 = av < b->d[i];
+        u32 diff2 = diff - borrow;
+        u32 borrow2 = diff < borrow;
         r->d[i] = diff2;
         borrow = borrow1 | borrow2;
     }
     for (; i < top; i++) {
-        uint32_t av = a->d[i];
+        u32 av = a->d[i];
         r->d[i] = av - borrow;
         borrow = av < borrow;
     }
@@ -492,14 +492,14 @@ int BN_sub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
 
 int BN_mul_word(BIGNUM *a, BN_ULONG w) {
     int i;
-    uint32_t carry = 0;
+    u32 carry = 0;
     if (w == 0 || a->top == 0) {
         return BN_zero(a);
     }
     for (i = 0; i < a->top; i++) {
-        uint64_t prod = (uint64_t)a->d[i] * w + carry;
-        a->d[i] = (uint32_t)prod;
-        carry = (uint32_t)(prod >> 32);
+        u64 prod = (u64)a->d[i] * w + carry;
+        a->d[i] = (u32)prod;
+        carry = (u32)(prod >> 32);
     }
     if (carry) {
         if (!bn_wexpand(a, a->top + 1)) {
@@ -512,7 +512,7 @@ int BN_mul_word(BIGNUM *a, BN_ULONG w) {
 
 int BN_add_word(BIGNUM *a, BN_ULONG w) {
     int i;
-    uint32_t carry;
+    u32 carry;
     if (w == 0) {
         return 1;
     }
@@ -532,9 +532,9 @@ int BN_add_word(BIGNUM *a, BN_ULONG w) {
     }
     carry = w;
     for (i = 0; i < a->top && carry; i++) {
-        uint64_t sum = (uint64_t)a->d[i] + carry;
-        a->d[i] = (uint32_t)sum;
-        carry = (uint32_t)(sum >> 32);
+        u64 sum = (u64)a->d[i] + carry;
+        a->d[i] = (u32)sum;
+        carry = (u32)(sum >> 32);
     }
     if (carry) {
         if (!bn_wexpand(a, a->top + 1)) {
@@ -547,7 +547,7 @@ int BN_add_word(BIGNUM *a, BN_ULONG w) {
 
 int BN_sub_word(BIGNUM *a, BN_ULONG w) {
     int i;
-    uint32_t borrow;
+    u32 borrow;
     if (w == 0) {
         return 1;
     }
@@ -569,7 +569,7 @@ int BN_sub_word(BIGNUM *a, BN_ULONG w) {
     }
     borrow = w;
     for (i = 0; i < a->top && borrow; i++) {
-        uint32_t value = a->d[i];
+        u32 value = a->d[i];
         a->d[i] = value - borrow;
         borrow = value < borrow;
     }
@@ -579,14 +579,14 @@ int BN_sub_word(BIGNUM *a, BN_ULONG w) {
 
 BN_ULONG BN_div_word(BIGNUM *a, BN_ULONG w) {
     int i;
-    uint32_t rem = 0;
+    u32 rem = 0;
     if (w == 0) {
         return (BN_ULONG)-1;
     }
     for (i = a->top - 1; i >= 0; i--) {
-        uint64_t cur = ((uint64_t)rem << 32) | a->d[i];
-        a->d[i] = (uint32_t)(cur / w);
-        rem = (uint32_t)(cur % w);
+        u64 cur = ((u64)rem << 32) | a->d[i];
+        a->d[i] = (u32)(cur / w);
+        rem = (u32)(cur % w);
     }
     bn_fix_top(a);
     return rem;
@@ -624,7 +624,7 @@ static int bn_mul(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
  * @param x The limb. It must not be 0.
  * @return The number of zero bits above the highest set bit (0 to 31).
  */
-static int bn_clz32(uint32_t x) {
+static int bn_clz32(u32 x) {
     int n = 0;
     if ((x & 0xFFFF0000u) == 0) { n += 16; x <<= 16; }
     if ((x & 0xFF000000u) == 0) { n += 8; x <<= 8; }
@@ -646,7 +646,7 @@ static int bn_clz32(uint32_t x) {
  * @param bn The number of limbs in b.
  * @return -1 if a < b, 0 if a == b, 1 if a > b.
  */
-static int bn_cmp_limbs(const uint32_t *a, int an, const uint32_t *b, int bn) {
+static int bn_cmp_limbs(const u32 *a, int an, const u32 *b, int bn) {
     int i;
     if (an != bn) {
         return an < bn ? -1 : 1;
@@ -678,11 +678,11 @@ static int bn_cmp_limbs(const uint32_t *a, int an, const uint32_t *b, int bn) {
  * @param m The divisor. It must not be 0.
  * @return 1 on success, 0 if memory allocation fails.
  */
-static int bn_mod_limbs(BIGNUM *r, const uint32_t *a, int len, const BIGNUM *m) {
-    uint32_t stack_buf[2 * BN_MOD_STACK_LIMBS + 1];
-    uint32_t *heap_buf = NULL;
-    uint32_t *un;
-    uint32_t *vn;
+static int bn_mod_limbs(BIGNUM *r, const u32 *a, int len, const BIGNUM *m) {
+    u32 stack_buf[2 * BN_MOD_STACK_LIMBS + 1];
+    u32 *heap_buf = NULL;
+    u32 *un;
+    u32 *vn;
     int n = m->top;
     int s;
     int i;
@@ -716,12 +716,12 @@ static int bn_mod_limbs(BIGNUM *r, const uint32_t *a, int len, const BIGNUM *m) 
 
     // One-limb divisor: a simple 64 by 32 bit division per limb.
     if (n == 1) {
-        uint64_t rem = 0;
-        uint32_t v = m->d[0];
+        u64 rem = 0;
+        u32 v = m->d[0];
         for (i = len - 1; i >= 0; i--) {
             rem = ((rem << 32) | a[i]) % v;
         }
-        r->d[0] = (uint32_t)rem;
+        r->d[0] = (u32)rem;
         r->top = 1;
         bn_fix_top(r);
         return 1;
@@ -740,7 +740,7 @@ static int bn_mod_limbs(BIGNUM *r, const uint32_t *a, int len, const BIGNUM *m) 
     if (len + 1 + n <= 2 * BN_MOD_STACK_LIMBS + 1) {
         un = stack_buf;
     } else {
-        heap_buf = (uint32_t *)malloc((size_t)(len + 1 + n) * sizeof(uint32_t));
+        heap_buf = (u32 *)malloc((size_t)(len + 1 + n) * sizeof(u32));
         if (!heap_buf) {
             return 0;
         }
@@ -772,12 +772,12 @@ static int bn_mod_limbs(BIGNUM *r, const uint32_t *a, int len, const BIGNUM *m) 
 
     // D2 to D7: one quotient limb for each step.
     for (j = len - n; j >= 0; j--) {
-        const uint64_t base = 0x100000000ull;
-        uint64_t num = ((uint64_t)un[j + n] << 32) | un[j + n - 1];
-        uint64_t qhat = num / vn[n - 1];
-        uint64_t rhat = num % vn[n - 1];
-        int64_t k;
-        int64_t t;
+        const u64 base = 0x100000000ull;
+        u64 num = ((u64)un[j + n] << 32) | un[j + n - 1];
+        u64 qhat = num / vn[n - 1];
+        u64 rhat = num % vn[n - 1];
+        s64 k;
+        s64 t;
 
         // D3: correct the estimate. It is at most 2 too large.
         while (qhat >= base || qhat * vn[n - 2] > ((rhat << 32) | un[j + n - 2])) {
@@ -791,23 +791,23 @@ static int bn_mod_limbs(BIGNUM *r, const uint32_t *a, int len, const BIGNUM *m) 
         // D4: multiply and subtract.
         k = 0;
         for (i = 0; i < n; i++) {
-            uint64_t p = qhat * vn[i];
-            t = (int64_t)un[i + j] - k - (int64_t)(p & 0xFFFFFFFFull);
-            un[i + j] = (uint32_t)t;
-            k = (int64_t)(p >> 32) - (t >> 32);
+            u64 p = qhat * vn[i];
+            t = (s64)un[i + j] - k - (s64)(p & 0xFFFFFFFFull);
+            un[i + j] = (u32)t;
+            k = (s64)(p >> 32) - (t >> 32);
         }
-        t = (int64_t)un[j + n] - k;
-        un[j + n] = (uint32_t)t;
+        t = (s64)un[j + n] - k;
+        un[j + n] = (u32)t;
 
         // D6: add back if the estimate was 1 too large (rare).
         if (t < 0) {
-            uint64_t c = 0;
+            u64 c = 0;
             for (i = 0; i < n; i++) {
-                uint64_t sum = (uint64_t)un[i + j] + vn[i] + c;
-                un[i + j] = (uint32_t)sum;
+                u64 sum = (u64)un[i + j] + vn[i] + c;
+                un[i + j] = (u32)sum;
                 c = sum >> 32;
             }
-            un[j + n] += (uint32_t)c;
+            un[j + n] += (u32)c;
         }
     }
 
@@ -895,7 +895,7 @@ static int bn_is_reduced(const BIGNUM *a, const BIGNUM *m) {
  * @param limbs The limbs, least significant first.
  * @param n The number of limbs.
  */
-static void bn_set_limbs(BIGNUM *r, const uint32_t *limbs, int n) {
+static void bn_set_limbs(BIGNUM *r, const u32 *limbs, int n) {
     int i;
     for (i = 0; i < n; i++) {
         r->d[i] = limbs[i];
@@ -915,19 +915,19 @@ static void bn_set_limbs(BIGNUM *r, const uint32_t *limbs, int n) {
  * @param subtract 1 to subtract, 0 to add.
  * @return The carry (add) or the borrow (subtract) out of the top limb.
  */
-static uint32_t bn_addsub_limbs(uint32_t *acc, const BIGNUM *b, int n, int subtract) {
-    uint32_t c = 0;
+static u32 bn_addsub_limbs(u32 *acc, const BIGNUM *b, int n, int subtract) {
+    u32 c = 0;
     int i;
     for (i = 0; i < n; i++) {
-        uint32_t bv = i < b->top ? b->d[i] : 0;
+        u32 bv = i < b->top ? b->d[i] : 0;
         if (subtract) {
-            uint64_t t = (uint64_t)acc[i] - bv - c;
-            acc[i] = (uint32_t)t;
-            c = (uint32_t)(t >> 63);
+            u64 t = (u64)acc[i] - bv - c;
+            acc[i] = (u32)t;
+            c = (u32)(t >> 63);
         } else {
-            uint64_t t = (uint64_t)acc[i] + bv + c;
-            acc[i] = (uint32_t)t;
-            c = (uint32_t)(t >> 32);
+            u64 t = (u64)acc[i] + bv + c;
+            acc[i] = (u32)t;
+            c = (u32)(t >> 32);
         }
     }
     return c;
@@ -940,7 +940,7 @@ static uint32_t bn_addsub_limbs(uint32_t *acc, const BIGNUM *b, int n, int subtr
  * @param a The number. It has at most n limbs.
  * @param n The number of limbs.
  */
-static void bn_load_limbs(uint32_t *acc, const BIGNUM *a, int n) {
+static void bn_load_limbs(u32 *acc, const BIGNUM *a, int n) {
     int i;
     for (i = 0; i < n; i++) {
         acc[i] = i < a->top ? a->d[i] : 0;
@@ -954,15 +954,15 @@ int BN_mod_add(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_
     // Fast path for reduced inputs: one addition and at most one
     // subtraction of m, on the stack.
     if (!BN_is_zero(m) && bn_is_reduced(a, m) && bn_is_reduced(b, m)) {
-        uint32_t acc[BN_MOD_STACK_LIMBS];
-        uint32_t trial[BN_MOD_STACK_LIMBS];
+        u32 acc[BN_MOD_STACK_LIMBS];
+        u32 trial[BN_MOD_STACK_LIMBS];
         int n = m->top;
         bn_load_limbs(acc, a, n);
-        uint32_t carry = bn_addsub_limbs(acc, b, n, 0);
+        u32 carry = bn_addsub_limbs(acc, b, n, 0);
         for (int i = 0; i < n; i++) {
             trial[i] = acc[i];
         }
-        uint32_t borrow = bn_addsub_limbs(trial, m, n, 1);
+        u32 borrow = bn_addsub_limbs(trial, m, n, 1);
         // a + b >= m when the addition carried or the subtraction did not borrow.
         if (!bn_wexpand(r, n)) {
             return 0;
@@ -986,7 +986,7 @@ int BN_mod_sub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_
     // Fast path for reduced inputs: one subtraction and, if it borrows,
     // one addition of m, on the stack.
     if (!BN_is_zero(m) && bn_is_reduced(a, m) && bn_is_reduced(b, m)) {
-        uint32_t acc[BN_MOD_STACK_LIMBS];
+        u32 acc[BN_MOD_STACK_LIMBS];
         int n = m->top;
         bn_load_limbs(acc, a, n);
         if (bn_addsub_limbs(acc, b, n, 1)) {
@@ -1017,7 +1017,7 @@ int BN_mod_mul(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_
     // Fast path: the product is on the stack, so there is no allocation.
     // The EC field operations use this path for each multiplication.
     if (a->top + b->top + 1 <= BN_MOD_STACK_LIMBS) {
-        uint32_t limbs[BN_MOD_STACK_LIMBS];
+        u32 limbs[BN_MOD_STACK_LIMBS];
         int neg = (a->neg ^ b->neg) != 0;
         if (a->top == 0 || b->top == 0) {
             return BN_zero(r);
@@ -1047,8 +1047,8 @@ int BN_mod_sqr(BIGNUM *r, const BIGNUM *a, const BIGNUM *m, BN_CTX *ctx) {
 }
 
 int BN_mod_mul_word(BIGNUM *r, const BIGNUM *a, BN_ULONG w, const BIGNUM *m) {
-    uint32_t limbs[BN_MOD_STACK_LIMBS];
-    uint64_t carry = 0;
+    u32 limbs[BN_MOD_STACK_LIMBS];
+    u64 carry = 0;
     int i;
     int ok;
     if (BN_is_zero(m)) {
@@ -1063,11 +1063,11 @@ int BN_mod_mul_word(BIGNUM *r, const BIGNUM *a, BN_ULONG w, const BIGNUM *m) {
         return ok;
     }
     for (i = 0; i < a->top; i++) {
-        carry += (uint64_t)a->d[i] * w;
-        limbs[i] = (uint32_t)carry;
+        carry += (u64)a->d[i] * w;
+        limbs[i] = (u32)carry;
         carry >>= 32;
     }
-    limbs[a->top] = (uint32_t)carry;
+    limbs[a->top] = (u32)carry;
     if (!bn_mod_limbs(r, limbs, a->top + 1, m)) {
         return 0;
     }
@@ -1157,8 +1157,8 @@ int BN_mod_inverse(BIGNUM *r, const BIGNUM *a, const BIGNUM *m) {
  * @param n0 The lowest limb of the modulus. It must be odd.
  * @return The value -n0^-1 mod 2^32.
  */
-static uint32_t mont_n0(uint32_t n0) {
-    uint32_t inv = n0;
+static u32 mont_n0(u32 n0) {
+    u32 inv = n0;
     inv *= 2u - n0 * inv;
     inv *= 2u - n0 * inv;
     inv *= 2u - n0 * inv;
@@ -1174,7 +1174,7 @@ static uint32_t mont_n0(uint32_t n0) {
  * @param src The number. If it is NULL, all limbs are set to 0.
  * @param nw The number of limbs to write.
  */
-static void mont_load(uint32_t *dst, const BIGNUM *src, int nw) {
+static void mont_load(u32 *dst, const BIGNUM *src, int nw) {
     int i;
     for (i = 0; i < nw; i++) {
         dst[i] = (src && i < src->top) ? src->d[i] : 0;
@@ -1186,7 +1186,7 @@ static void mont_load(uint32_t *dst, const BIGNUM *src, int nw) {
  *
  * See umskt_mont_mul_scalar for the parameters.
  */
-static void mont_mul(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw) {
+static void mont_mul(u32 *r, const u32 *a, const u32 *b, const u32 *n, u32 n0, int nw) {
     bn_dispatch_ensure();
     g_mont_mul(r, a, b, n, n0, nw);
 }
@@ -1217,12 +1217,12 @@ static int bn_to_mont_rr(BIGNUM *rr, const BIGNUM *m, int nw) {
 static int bn_mod_exp(BIGNUM *r, const BIGNUM *base, const BIGNUM *exp, const BIGNUM *m) {
     BIGNUM *reduced;
     BIGNUM *rr;
-    uint32_t n[32];
-    uint32_t base_m[32];
-    uint32_t acc[32];
-    uint32_t cur[32];
-    uint32_t rr_w[32];
-    uint32_t n0;
+    u32 n[32];
+    u32 base_m[32];
+    u32 acc[32];
+    u32 cur[32];
+    u32 rr_w[32];
+    u32 n0;
     int nw;
     int bits;
     int i;
@@ -1250,7 +1250,7 @@ static int bn_mod_exp(BIGNUM *r, const BIGNUM *base, const BIGNUM *exp, const BI
     mont_mul(acc, rr_w, rr_w, n, n0, nw);
     /* acc was R^2 * R^2 * R^{-1} = R^3. Montgomery form of 1 is R, from 1 * R^2 * R^{-1}. */
     {
-        uint32_t one[32];
+        u32 one[32];
         for (i = 0; i < nw; i++) {
             one[i] = 0;
         }
@@ -1269,7 +1269,7 @@ static int bn_mod_exp(BIGNUM *r, const BIGNUM *base, const BIGNUM *exp, const BI
         }
     }
     {
-        uint32_t one[32];
+        u32 one[32];
         for (i = 0; i < nw; i++) {
             one[i] = i == 0 ? 1u : 0u;
         }
@@ -1563,7 +1563,7 @@ int BN_bn2bin(const BIGNUM *a, unsigned char *to) {
     int b;
     memset(to, 0, (size_t)n);
     for (i = 0; i < a->top; i++) {
-        uint32_t value = a->d[i];
+        u32 value = a->d[i];
         for (b = 0; b < 4; b++) {
             int index = n - 1 - (i * 4 + b);
             if (index >= 0 && index < n) {
@@ -1597,7 +1597,7 @@ BIGNUM *BN_bin2bn(const unsigned char *s, int len, BIGNUM *ret) {
     ret->top = words;
     for (i = 0; i < len; i++) {
         int from_right = len - 1 - i;
-        ret->d[from_right / 4] |= ((uint32_t)s[i]) << ((from_right % 4) * 8);
+        ret->d[from_right / 4] |= ((u32)s[i]) << ((from_right % 4) * 8);
     }
     bn_fix_top(ret);
     return ret;
@@ -1625,7 +1625,7 @@ BIGNUM *BN_lebin2bn(const unsigned char *s, int len, BIGNUM *ret) {
     }
     ret->top = words;
     for (i = 0; i < len; i++) {
-        ret->d[i / 4] |= ((uint32_t)s[i]) << ((i % 4) * 8);
+        ret->d[i / 4] |= ((u32)s[i]) << ((i % 4) * 8);
     }
     bn_fix_top(ret);
     return ret;
@@ -1639,7 +1639,7 @@ int BN_bn2lebinpad(const BIGNUM *a, unsigned char *to, int tolen) {
     }
     memset(to, 0, (size_t)tolen);
     for (i = 0; i < a->top; i++) {
-        uint32_t value = a->d[i];
+        u32 value = a->d[i];
         for (b = 0; b < 4; b++) {
             int index = i * 4 + b;
             if (index < tolen) {

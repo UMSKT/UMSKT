@@ -57,10 +57,10 @@ struct Options {
     char instid[256];
     char keyToCheck[128];
     char productid[64];
-    int32_t channelID;
-    int32_t serialMin;
-    int32_t serialMax;
-    int32_t numKeys;
+    s32 channelID;
+    s32 serialMin;
+    s32 serialMax;
+    s32 numKeys;
     int upgrade;
     int serialSet;
     int verbose;
@@ -222,8 +222,8 @@ void err_text(const char *text);
 // util.cpp: String parsing and file input.
 int streq(const char *a, const char *b);
 void upper_copy(char *dst, const char *src, int cap);
-int parse_int(const char *text, int32_t *out);
-int parse_hex(const char *text, int32_t *out);
+int parse_int(const char *text, s32 *out);
+int parse_hex(const char *text, s32 *out);
 char *json_string_dup(const JsonSpan *value);
 char *read_all(const char *path, JsonLength *length);
 char *read_embedded(JsonLength *length);

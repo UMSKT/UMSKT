@@ -9,10 +9,10 @@
 #include "PIDGEN2.h"
 
 /** Permitted OEM years (last two digits). */
-static const DWORD validOEMYears[] = {95, 96, 97, 98, 99, 0, 1, 2};
+static const u32 validOEMYears[] = {95, 96, 97, 98, 99, 0, 1, 2};
 
 /** Number of permitted OEM years. */
-static const DWORD validOEMYearCount = sizeof(validOEMYears) / sizeof(validOEMYears[0]);
+static const u32 validOEMYearCount = sizeof(validOEMYears) / sizeof(validOEMYears[0]);
 
 /**
  * Read a run of decimal digits as a number.
@@ -21,10 +21,10 @@ static const DWORD validOEMYearCount = sizeof(validOEMYears) / sizeof(validOEMYe
  * @param count Number of digits to read.
  * @return The value of the digits.
  */
-static DWORD readDigits(const char *digits, int count) {
-    DWORD value = 0;
+static u32 readDigits(const char *digits, int count) {
+    u32 value = 0;
     for (int i = 0; i < count; i++) {
-        value = value * 10 + (DWORD)(digits[i] - '0');
+        value = value * 10 + (u32)(digits[i] - '0');
     }
     return value;
 }
@@ -37,7 +37,7 @@ static DWORD readDigits(const char *digits, int count) {
  * @param count Number of digits to write.
  * @return Pointer to the byte after the last digit.
  */
-static char *writeDigits(char *out, DWORD value, int count) {
+static char *writeDigits(char *out, u32 value, int count) {
     for (int i = count - 1; i >= 0; i--) {
         out[i] = (char)('0' + value % 10);
         value /= 10;
@@ -48,8 +48,8 @@ static char *writeDigits(char *out, DWORD value, int count) {
 /**
  * Get the mod 7 check digit for a number. Refer to PIDGEN2.h.
  */
-DWORD PIDGEN2::Mod7CheckDigit(DWORD body) {
-    DWORD sum = 0;
+u32 PIDGEN2::Mod7CheckDigit(u32 body) {
+    u32 sum = 0;
     while (body != 0) {
         sum += body % 10;
         body /= 10;
@@ -60,14 +60,14 @@ DWORD PIDGEN2::Mod7CheckDigit(DWORD body) {
 /**
  * Tell if a number ends with a correct mod 7 check digit. Refer to PIDGEN2.h.
  */
-bool PIDGEN2::isValidMod7(DWORD value) {
+bool PIDGEN2::isValidMod7(u32 value) {
     return Mod7CheckDigit(value / 10) == value % 10;
 }
 
 /**
  * Tell if a site ID is permitted. Refer to PIDGEN2.h.
  */
-bool PIDGEN2::isValidSite(DWORD site) {
+bool PIDGEN2::isValidSite(u32 site) {
     if (site > MAX_SITE) {
         return false;
     }
@@ -78,15 +78,15 @@ bool PIDGEN2::isValidSite(DWORD site) {
 /**
  * Get the check digit that follows the site ID in an Office 97 key. Refer to PIDGEN2.h.
  */
-DWORD PIDGEN2::OfficeSiteCheckDigit(DWORD site) {
+u32 PIDGEN2::OfficeSiteCheckDigit(u32 site) {
     return (site % 10 + 1) % 10;
 }
 
 /**
  * Tell if an OEM year is permitted. Refer to PIDGEN2.h.
  */
-bool PIDGEN2::isValidOEMYear(DWORD year) {
-    for (DWORD i = 0; i < validOEMYearCount; i++) {
+bool PIDGEN2::isValidOEMYear(u32 year) {
+    for (u32 i = 0; i < validOEMYearCount; i++) {
         if (validOEMYears[i] == year) {
             return true;
         }
@@ -97,14 +97,14 @@ bool PIDGEN2::isValidOEMYear(DWORD year) {
 /**
  * Tell if an OEM day is permitted. Refer to PIDGEN2.h.
  */
-bool PIDGEN2::isValidOEMDay(DWORD day) {
+bool PIDGEN2::isValidOEMDay(u32 day) {
     return day <= MAX_DAY;
 }
 
 /**
  * Get the permitted OEM year at an index. Refer to PIDGEN2.h.
  */
-DWORD PIDGEN2::OEMYearAt(DWORD index) {
+u32 PIDGEN2::OEMYearAt(u32 index) {
     return validOEMYears[index % validOEMYearCount];
 }
 
@@ -166,7 +166,7 @@ PIDGEN2::KeyType PIDGEN2::Validate(const char *key, KeyInfo *info) {
     switch (out->type) {
         case KEY_RETAIL: {
             // CCC-NNNNNNK
-            DWORD serialBlock = readDigits(digits + 3, 7);
+            u32 serialBlock = readDigits(digits + 3, 7);
             out->site = readDigits(digits, 3);
             out->serial = serialBlock / 10;
             valid = isValidSite(out->site) && isValidMod7(serialBlock);
@@ -174,8 +174,8 @@ PIDGEN2::KeyType PIDGEN2::Validate(const char *key, KeyInfo *info) {
         }
         case KEY_OFFICE: {
             // CCCE-NNNNNNK
-            DWORD serialBlock = readDigits(digits + 4, 7);
-            DWORD check = (DWORD)(digits[3] - '0');
+            u32 serialBlock = readDigits(digits + 4, 7);
+            u32 check = (u32)(digits[3] - '0');
             out->site = readDigits(digits, 3);
             out->serial = serialBlock / 10;
             valid = isValidSite(out->site) && check == OfficeSiteCheckDigit(out->site) && isValidMod7(serialBlock);
@@ -183,7 +183,7 @@ PIDGEN2::KeyType PIDGEN2::Validate(const char *key, KeyInfo *info) {
         }
         case KEY_OEM: {
             // DDDYY-OEM-0NNNNNK-TTTTT
-            DWORD oemBlock = readDigits(digits + 5, 7);
+            u32 oemBlock = readDigits(digits + 5, 7);
             out->day = readDigits(digits, 3);
             out->year = readDigits(digits + 3, 2);
             out->serial = (oemBlock / 10) % 100000;

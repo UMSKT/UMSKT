@@ -21,7 +21,7 @@
 namespace umskt::confid {
 
 /** The value of an absent coefficient or of the zero divisor ("bad"). */
-inline constexpr QWORD BAD = 0xFFFFFFFFFFFFFFFFull;
+inline constexpr u64 BAD = 0xFFFFFFFFFFFFFFFFull;
 
 /**
  * The constants of one product family.
@@ -30,14 +30,14 @@ inline constexpr QWORD BAD = 0xFFFFFFFFFFFFFFFFull;
  * 2007; Plus! Digital Media Edition and Office Access.
  */
 struct ConfidParams {
-    QWORD mod;          /**< The prime p of the field. It is less than 2^57. */
-    QWORD nonResidue;   /**< A value that is not a square mod p (Tonelli-Shanks). */
-    QWORD f[6];         /**< The curve polynomial f, lowest degree first. f[5] is 1. */
-    QWORD recipLo;      /**< Low 64 bits of ceil(2^170 / p). */
-    QWORD recipHi;      /**< High bits of ceil(2^170 / p). */
-    QWORD mulLo;        /**< Low 64 bits of the secret divisor multiplier. */
-    QWORD mulHi;        /**< High 64 bits of the secret divisor multiplier. */
-    BYTE iidKey[4];     /**< The key that Unmix uses on the installation ID. */
+    u64 mod;          /**< The prime p of the field. It is less than 2^57. */
+    u64 nonResidue;   /**< A value that is not a square mod p (Tonelli-Shanks). */
+    u64 f[6];         /**< The curve polynomial f, lowest degree first. f[5] is 1. */
+    u64 recipLo;      /**< Low 64 bits of ceil(2^170 / p). */
+    u64 recipHi;      /**< High bits of ceil(2^170 / p). */
+    u64 mulLo;        /**< Low 64 bits of the secret divisor multiplier. */
+    u64 mulHi;        /**< High 64 bits of the secret divisor multiplier. */
+    u8 iidKey[4];     /**< The key that Unmix uses on the installation ID. */
 
     /**
      * Make the constants of a product family from the decimal strings of
@@ -78,22 +78,22 @@ public:
     const ConfidParams &params() const { return p_; }
 
     /** Get the prime p. */
-    QWORD mod() const { return p_.mod; }
+    u64 mod() const { return p_.mod; }
 
     /** Calculate (x + y) mod p. */
-    QWORD add(QWORD x, QWORD y) const;
+    u64 add(u64 x, u64 y) const;
 
     /** Calculate (x - y) mod p. */
-    QWORD sub(QWORD x, QWORD y) const;
+    u64 sub(u64 x, u64 y) const;
 
     /** Calculate (x * y) mod p. */
-    QWORD mul(QWORD x, QWORD y) const;
+    u64 mul(u64 x, u64 y) const;
 
     /** Calculate x^y mod p. */
-    QWORD pow(QWORD x, QWORD y) const;
+    u64 pow(u64 x, u64 y) const;
 
     /** Calculate x^-1 mod p. x must not be 0. */
-    QWORD inv(QWORD x) const;
+    u64 inv(u64 x) const;
 
     /**
      * Find a square root mod p with the Tonelli-Shanks algorithm.
@@ -101,7 +101,7 @@ public:
      * @param what The number.
      * @return A value x with x * x = what, 0 if what is 0, or BAD if what is not a square.
      */
-    QWORD sqrt(QWORD what) const;
+    u64 sqrt(u64 what) const;
 
     /**
      * Calculate floor((hi:lo) / p) with the precalculated reciprocal of p.
@@ -110,7 +110,7 @@ public:
      * @param hi The upper 64 bits of the dividend.
      * @return The quotient.
      */
-    QWORD quotient(QWORD lo, QWORD hi) const;
+    u64 quotient(u64 lo, u64 hi) const;
 
 private:
     const ConfidParams &p_;
@@ -130,10 +130,10 @@ public:
      * @param field The field.
      * @param value The value. It must be less than p.
      */
-    Residue(const Field &field, QWORD value) : f_(&field), v_(value) {}
+    Residue(const Field &field, u64 value) : f_(&field), v_(value) {}
 
     /** Get the value. */
-    QWORD value() const { return v_; }
+    u64 value() const { return v_; }
 
     /** Add two elements. */
     Residue operator+(Residue o) const { return Residue(*f_, f_->add(v_, o.v_)); }
@@ -154,7 +154,7 @@ public:
     Residue inverse() const { return Residue(*f_, f_->inv(v_)); }
 
     /** Raise to a power. */
-    Residue pow(QWORD e) const { return Residue(*f_, f_->pow(v_, e)); }
+    Residue pow(u64 e) const { return Residue(*f_, f_->pow(v_, e)); }
 
     /**
      * Find a square root.
@@ -163,7 +163,7 @@ public:
      * @return true if the element is a square, false if it is not.
      */
     bool sqrt(Residue &out) const {
-        QWORD r = f_->sqrt(v_);
+        u64 r = f_->sqrt(v_);
         if (r == BAD) {
             return false;
         }
@@ -173,7 +173,7 @@ public:
 
 private:
     const Field *f_;
-    QWORD v_;
+    u64 v_;
 };
 
 /**
@@ -197,7 +197,7 @@ public:
      * @param result The accumulator. It receives result + a * b.
      * @return The new degree of result.
      */
-    int mul(int adeg, const QWORD a[], int bdeg, const QWORD b[], int resultprevdeg, QWORD result[]) const;
+    int mul(int adeg, const u64 a[], int bdeg, const u64 b[], int resultprevdeg, u64 result[]) const;
 
     /**
      * Divide a polynomial by a monic polynomial.
@@ -209,7 +209,7 @@ public:
      * @param quotient Receives the quotient. NULL is permitted.
      * @return The degree of the remainder.
      */
-    int divMonic(int adeg, QWORD a[], int bdeg, const QWORD b[], QWORD *quotient) const;
+    int divMonic(int adeg, u64 a[], int bdeg, const u64 b[], u64 *quotient) const;
 
     /**
      * Extended Euclidean algorithm for polynomials of degree 2 or less:
@@ -226,8 +226,8 @@ public:
      * @param pmult2deg Receives the degree of mult2.
      * @param mult2 Receives the factor for b.
      */
-    void xgcd(int adeg, const QWORD a[3], int bdeg, const QWORD b[3], int *pgcddeg, QWORD gcd[3],
-              int *pmult1deg, QWORD mult1[3], int *pmult2deg, QWORD mult2[3]) const;
+    void xgcd(int adeg, const u64 a[3], int bdeg, const u64 b[3], int *pgcddeg, u64 gcd[3],
+              int *pmult1deg, u64 mult1[3], int *pmult2deg, u64 mult2[3]) const;
 
 private:
     const Field &F;
@@ -239,8 +239,8 @@ private:
  * u[1] = BAD means degree 1 (u = x + u[0]). u[0] = BAD means the zero divisor.
  */
 struct Divisor {
-    QWORD u[2]; /**< The u coefficients. */
-    QWORD v[2]; /**< The v coefficients. */
+    u64 u[2]; /**< The u coefficients. */
+    u64 v[2]; /**< The v coefficients. */
 
     /** Make the zero divisor. */
     static Divisor zero() { return Divisor{{BAD, BAD}, {BAD, BAD}}; }
@@ -282,7 +282,7 @@ public:
      * @param hi The upper 64 bits of the scalar.
      * @return The product. A scalar of 0 gives the zero divisor.
      */
-    Divisor mul(const Divisor &d, QWORD lo, QWORD hi) const;
+    Divisor mul(const Divisor &d, u64 lo, u64 hi) const;
 
 private:
     /**
@@ -290,7 +290,7 @@ private:
      *
      * @return The degree of u: 2, 1 or 0.
      */
-    static int toPoly(const Divisor &src, QWORD polyu[3], QWORD polyv[2]);
+    static int toPoly(const Divisor &src, u64 polyu[3], u64 polyv[2]);
 
     const Field &F;
     Polynomials P;

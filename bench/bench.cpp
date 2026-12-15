@@ -95,10 +95,10 @@ void benchModMul(const char *name, const TestCurve &c) {
  * @param nw Number of 32-bit limbs of each factor.
  */
 void benchKernels(int nw) {
-    uint32_t a[32], b[32], r[65];
+    u32 a[32], b[32], r[65];
     for (int i = 0; i < nw; i++) {
-        a[i] = 0x9E3779B9u * (uint32_t)(i + 1);
-        b[i] = 0x85EBCA6Bu * (uint32_t)(i + 7);
+        a[i] = 0x9E3779B9u * (u32)(i + 1);
+        b[i] = 0x85EBCA6Bu * (u32)(i + 7);
     }
     char name[64];
     snprintf(name, sizeof(name), "mul_limbs scalar %dx%d", nw, nw);
@@ -145,7 +145,7 @@ int main(int argc, char **argv) {
     measure("EC point mul 384-bit scalar (2E)", [&]() { r2e.multiply(c2e.generator, s384); });
     measure("EC point mul 512-bit scalar (54)", [&]() { r54.multiply(c54.generator, s512); });
 
-    uint8_t msg[200], digest[20];
+    u8 msg[200], digest[20];
     memset(msg, 0x5A, sizeof(msg));
     measure("SHA-1 200 bytes", [&]() { umskt::Sha1::digest(msg, sizeof(msg), digest); });
 

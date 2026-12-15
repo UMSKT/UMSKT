@@ -31,7 +31,23 @@ This document gives the source layout of UMSKT and the build targets.
 | `pidgen2.cpp` | Generates and validates PIDGEN2 keys (`--pidgen2`, and `-V` with a key of 10, 11 or 17 digits). |
 | `confirmationid.cpp` | Generates confirmation IDs. |
 
-To add an operation, add a `MODE` value, write a run function with the signature `int (Options *, const char *json, int length)`, and add one entry to the table in `commands.cpp`.
+To add an operation, add a `MODE` value, write a run function with the signature `int (Options *, const char *json, JsonLength length)`, and add one entry to the table in `commands.cpp`.
+
+## Integer types
+
+The sources use the short names of `src/stdint_short.h` for the fixed-width integers:
+
+| Name | Type |
+| --- | --- |
+| `u8`, `u16`, `u32`, `u64` | `uint8_t`, `uint16_t`, `uint32_t`, `uint64_t` |
+| `s8`, `s16`, `s32`, `s64` | `int8_t`, `int16_t`, `int32_t`, `int64_t` |
+| `u128`, `s128` | `unsigned __int128`, `__int128`. Only where the compiler has them. |
+
+Rules:
+
+* Use a fixed-width type for a value that must have a known size. `int` has 16 bits on 16-bit MS-DOS.
+* Do not use the Windows names (`BYTE`, `WORD`, `DWORD`, `QWORD`, `BOOL`). Only `src/windows/dllmain.cpp` uses them, for the Windows API.
+* The public C header `include/umskt/umskt.h` uses the `<stdint.h>` names, so that it adds no names to programs that include it.
 
 ## Byte order
 
@@ -47,7 +63,7 @@ Product keys, installation IDs, confirmation ID data and hash messages use littl
 
 * Do not copy an integer to bytes, or bytes to an integer, with `memcpy`, a pointer cast or a `union`. Use the functions in `byteorder.h`.
 * To make a `umskt::BigNum` from an integer, use `BigNum::fromUint64`. To get the low 64 bits, use `BigNum::low64`.
-* To convert a product key to its two 64-bit words, use `PIDGEN3::unbase24(QWORD (&)[2], ...)` and `PIDGEN3::base24(..., const QWORD (&)[2])`.
+* To convert a product key to its two 64-bit words, use `PIDGEN3::unbase24(u64 (&)[2], ...)` and `PIDGEN3::base24(..., const u64 (&)[2])`.
 
 The `big-endian` job of the Linux workflow runs the unit tests on PowerPC in qemu. Refer to [TESTING.md](TESTING.md).
 

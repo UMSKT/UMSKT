@@ -9,14 +9,14 @@
 #ifndef UMSKT_WIN_JSON_H
 #define UMSKT_WIN_JSON_H
 
-#include <stdint.h>
+#include "../stdint_short.h"
 
 /**
  * A length or offset in the JSON text. It has 32 bits on all targets, also
  * where int has 16 bits (16-bit MS-DOS), because keys.json is larger than
  * 64 KiB.
  */
-typedef int32_t JsonLength;
+typedef s32 JsonLength;
 
 struct JsonSpan {
     const char *p;

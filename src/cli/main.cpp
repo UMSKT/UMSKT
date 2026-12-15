@@ -20,7 +20,7 @@ int main(int argc, char *argv[]) {
     char *json = NULL;
     JsonLength length = 0;
     int status;
-    int32_t bink_id = 0;
+    s32 bink_id = 0;
     if (!parse_command_line(argc, argv, &options)) {
         out_text("error parsing command line options\n");
         show_help(argv);
