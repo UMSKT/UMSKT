@@ -553,7 +553,7 @@ static int bn_mul(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     bn_dispatch_ensure();
     g_bn_mul_limbs(r->d, a->d, a->top, b->d, b->top);
     r->top = top;
-    r->neg = (a->neg ^ b->neg) && 1;
+    r->neg = (a->neg ^ b->neg) != 0;
     bn_fix_top(r);
     return 1;
 }

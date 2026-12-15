@@ -108,8 +108,9 @@ void UMSKT::debugf(const char *fmt, ...) {
     WriteFile(GetStdHandle(UMSKT_STD_ERROR_HANDLE), buffer, (uint32_t)strlen(buffer), &wrote, 0);
 }
 #else
-#ifdef _WIN32
-FILE *UMSKT::debug = fopen("NUL:", "w");
+#if defined(_WIN32) || defined(__MSDOS__)
+// Windows and MS-DOS have the NUL device, not /dev/null.
+FILE *UMSKT::debug = fopen("NUL", "w");
 #else
 FILE *UMSKT::debug = fopen("/dev/null", "w");
 #endif

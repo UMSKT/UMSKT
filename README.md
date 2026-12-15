@@ -20,7 +20,7 @@
 | [![macOS](https://github.com/UMSKT/UMSKT/actions/workflows/macos.yml/badge.svg)](../../actions/workflows/macos.yml) |
 | [![Linux](https://github.com/UMSKT/UMSKT/actions/workflows/linux.yml/badge.svg)](../../actions/workflows/linux.yml) |
 | [![FreeBSD](https://github.com/UMSKT/UMSKT/actions/workflows/freebsd.yml/badge.svg)](../../actions/workflows/freebsd.yml) |
-| [![DOS DJGPP](https://github.com/UMSKT/UMSKT/actions/workflows/dos-djgpp.yml/badge.svg)](../../actions/workflows/dos-djgpp.yml) |
+| [![DOS](https://github.com/UMSKT/UMSKT/actions/workflows/dos.yml/badge.svg)](../../actions/workflows/dos.yml) |
 
 ------
 
@@ -76,7 +76,7 @@ In light of the recent exponential interest in this project I've decided to put 
 #### 1. Download the latest version of UMSKT
 
 * *(GitHub account required)*
-    * Download the latest experimental version using the Actions tab ([Windows x86/x64](../../actions/workflows/windows-x86-x64.yml?query=branch%3Amaster+is%3Asuccess), [Windows ARM](../../actions/workflows/windows-arm.yml?query=branch%3Amaster+is%3Asuccess), [Linux](../../actions/workflows/linux.yml?query=branch%3Amaster+is%3Asuccess), [macOS](../../actions/workflows/macos.yml?query=branch%3Amaster+is%3Asuccess), [FreeBSD](../../actions/workflows/freebsd.yml?query=branch%3Amaster+is%3Asuccess), [DOS DJGPP](../../actions/workflows/dos-djgpp.yml?query=branch%3Amaster+is%3Asuccess))
+    * Download the latest experimental version using the Actions tab ([Windows x86/x64](../../actions/workflows/windows-x86-x64.yml?query=branch%3Amaster+is%3Asuccess), [Windows ARM](../../actions/workflows/windows-arm.yml?query=branch%3Amaster+is%3Asuccess), [Linux](../../actions/workflows/linux.yml?query=branch%3Amaster+is%3Asuccess), [macOS](../../actions/workflows/macos.yml?query=branch%3Amaster+is%3Asuccess), [FreeBSD](../../actions/workflows/freebsd.yml?query=branch%3Amaster+is%3Asuccess), [DOS](../../actions/workflows/dos.yml?query=branch%3Amaster+is%3Asuccess))
 
 
 * *(GitHub account \*not\* required)*
@@ -137,6 +137,8 @@ The list of people who have helped to bring the XP generation to where it is now
 2. `cd UMSKT/build`
 3. `cmake ..`
 4. `make`
+
+The Windows x86/x64 and MS-DOS programs are built with [clang-retro](https://clang-retro.github.io/). Refer to [doc/BUILDING.md](doc/BUILDING.md) for all targets.
 
 
 -----

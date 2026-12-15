@@ -20,12 +20,6 @@
 #define NTDDI_VERSION 0x04000000
 #endif
 #include <windows.h>
-#elif defined(__DJGPP__)
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/time.h>
-extern "C" long int random(void);
-extern "C" int srandom(int seed);
 #else
 #include <stdio.h>
 #include <time.h>
@@ -129,27 +123,6 @@ int RAND_bytes(unsigned char *buf, int num) {
         return 1;
     }
     rng_fill(buf, num);
-    return 1;
-}
-#elif defined(__DJGPP__)
-int RAND_bytes(unsigned char *buf, int num) {
-    int i;
-    if (!buf || num < 0) {
-        return 0;
-    }
-    if (!rng_ready) {
-        struct timeval tv;
-        int seed;
-        gettimeofday(&tv, NULL);
-        seed = (int)(tv.tv_sec ^ tv.tv_usec);
-        srandom(seed);
-        srand(seed ^ 0x1234ABCD);
-        rng_mix((uint32_t)seed);
-        rng_ready = 1;
-    }
-    for (i = 0; i < num; i++) {
-        buf[i] = (unsigned char)((random() ^ rand()) & 0xFF);
-    }
     return 1;
 }
 #else

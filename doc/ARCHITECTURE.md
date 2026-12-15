@@ -10,7 +10,7 @@ This document gives the source layout of UMSKT and the build targets.
 | `src/libumskt/` | The library. PIDGEN2, PIDGEN3 (BINK1998 and BINK2002), confirmation IDs, debug and progress output. |
 | `src/crypto/` | Big-number, elliptic-curve, SHA-1 and random-number code. The API has the same shape as the OpenSSL API. |
 | `src/windows/` | The freestanding Windows C runtime, the JSON parser, resources and DLL exports. |
-| `cmake/` | CMake scripts. `embed_keys.cmake` puts `keys.json` into the program. |
+| `cmake/` | CMake scripts. `embed_keys.cmake` puts `keys.json` into the program. `check_win_baseline.cmake` checks the Windows programs. `toolchains/` has the clang-retro toolchain files. Refer to [BUILDING.md](BUILDING.md). |
 | `tests/` | Known-vector tests. Refer to [TESTING.md](TESTING.md). |
 
 ### CLI files
@@ -39,4 +39,4 @@ This document gives the source layout of UMSKT and the build targets.
 
 The compile options and definitions of the freestanding Windows build apply to `umskt` and `umskt_core`. If you add an option for the freestanding build, add it to the two targets. Use the `UMSKT_COMPILE_TARGETS` list in `CMakeLists.txt` for this.
 
-The hosted targets are Linux, macOS, FreeBSD and Windows with MSVC. The freestanding Windows build (MinGW), the DJGPP build and the Emscripten build do not make `libumskt` or `umskt_tests`.
+The hosted targets are Linux, macOS, FreeBSD and Windows with MSVC. The freestanding Windows build (clang-retro), the MS-DOS build (clang-retro) and the Emscripten build do not make `libumskt` or `umskt_tests`.

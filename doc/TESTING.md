@@ -30,7 +30,7 @@ The tests do not examine the CLI. The CI workflows examine the CLI.
 - A hosted build: Linux, macOS, FreeBSD, or Windows with MSVC.
 - CMake 3.20 or later, for `ctest --test-dir`.
 
-You cannot build the tests for the freestanding Windows (MinGW), DJGPP or Emscripten targets. If you set `UMSKT_BUILD_TESTS` for these targets, CMake shows a warning and does not add the tests.
+You cannot build the tests for the freestanding Windows, MS-DOS or Emscripten targets. If you set `UMSKT_BUILD_TESTS` for these targets, CMake shows a warning and does not add the tests.
 
 ## Procedure
 

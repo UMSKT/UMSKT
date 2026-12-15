@@ -126,7 +126,19 @@ extern "C" char *strncpy(char *dst, const char *src, size_t n) {
     return dst;
 }
 
-extern "C" char *strchr(const char *text, int ch) {
+/**
+ * Find the first occurrence of a character in a string.
+ *
+ * The mingw-w64 string.h of clang-retro declares strchr in C++ as
+ * "const char *strchr(const char *, int)" with the assembler name of the C
+ * function, and adds an inline "char *" overload. This definition agrees
+ * with that declaration, so it gives the C symbol "strchr".
+ *
+ * @param text Text to search. A null pointer gives NULL.
+ * @param ch   Character to find. The terminator is also found.
+ * @return Pointer to the character in text, or NULL if it is not found.
+ */
+const char *__cdecl strchr(const char *text, int ch) {
     if (!text) {
         return NULL;
     }
@@ -134,7 +146,7 @@ extern "C" char *strchr(const char *text, int ch) {
         text++;
     }
     if (*text == (char)ch) {
-        return (char *)text;
+        return text;
     }
     return NULL;
 }
@@ -660,6 +672,25 @@ extern "C" int vsnprintf(char *dst, size_t cap, const char *fmt, va_list ap) {
 }
 
 extern "C" int snprintf(char *dst, size_t cap, const char *fmt, ...) {
+    va_list ap;
+    int count;
+    va_start(ap, fmt);
+    count = umskt_vsnprintf(dst, cap, fmt, ap);
+    va_end(ap);
+    return count;
+}
+
+/**
+ * Format a text into a buffer with the CRT printf rules. The mingw-w64
+ * stdio.h of clang-retro maps snprintf to this name.
+ *
+ * @param dst Destination buffer.
+ * @param cap Size of the destination buffer, including the terminator.
+ * @param fmt Format string.
+ * @param ... Values for the format string.
+ * @return Number of characters of the complete text, without the terminator.
+ */
+extern "C" int __mingw_snprintf(char *dst, size_t cap, const char *fmt, ...) {
     va_list ap;
     int count;
     va_start(ap, fmt);
