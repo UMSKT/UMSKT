@@ -29,7 +29,22 @@
 
 #include "../../include/umskt/umskt.h"
 
+#if __has_include(<new>)
 #include <new>
+#else
+/**
+ * Placement new, for a target without the C++ standard library headers
+ * (clang-retro FreeBSD). It constructs an object in memory that the caller gives.
+ *
+ * @param size Size of the object. Not used.
+ * @param where The memory for the object.
+ * @return where.
+ */
+inline void *operator new(size_t size, void *where) noexcept {
+    (void)size;
+    return where;
+}
+#endif
 #include <stdlib.h>
 
 /*

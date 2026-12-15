@@ -57,7 +57,8 @@ SET(CMAKE_CXX_STANDARD 17)
 SET(CMAKE_OSX_SYSROOT "macosx" CACHE PATH "macOS SDK path")
 
 OPTION(BUILD_SHARED_LIBS "Build internal libraries as dynamic" OFF)
-OPTION(MUSL_STATIC "Enable fully static builds in a muslc environment (i.e. Alpine Linux)" OFF)
+OPTION(UMSKT_STATIC_EXE "Link the umskt program statically (Linux with glibc or musl)" OFF)
+OPTION(MUSL_STATIC "Earlier name of UMSKT_STATIC_EXE" OFF)
 OPTION(MSVC_MSDOS_STUB "Specify a custom MS-DOS stub for a 32-bit MSVC compilation" OFF)
 OPTION(WINDOWS_ARM "Enable compilation for Windows on ARM (requires appropriate toolchain)" OFF)
 OPTION(UMSKT_BUILD_TESTS "Build the libumskt known-vector tests (hosted builds only)" OFF)
@@ -110,11 +111,18 @@ endif()
 # if we're compiling with MSVC, respect the DEBUG compile option
 IF(MSVC)
     SET(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    # /GL (whole program optimization) is for cl.exe only. clang-cl (the
+    # ClangCL toolset) does not support it.
+    IF(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        SET(UMSKT_MSVC_GL "")
+    ELSE()
+        SET(UMSKT_MSVC_GL "/GL")
+    ENDIF()
     IF(NOT BUILD_SHARED_LIBS)
-        SET(CMAKE_CXX_FLAGS_RELEASE "/MT /Os /GL /GS- /Gy")
+        SET(CMAKE_CXX_FLAGS_RELEASE "/MT /Os ${UMSKT_MSVC_GL} /GS- /Gy")
         SET(CMAKE_CXX_FLAGS_DEBUG "/MTd")
     ELSE()
-        SET(CMAKE_CXX_FLAGS_RELEASE "/MD /Os /GL /GS- /Gy")
+        SET(CMAKE_CXX_FLAGS_RELEASE "/MD /Os ${UMSKT_MSVC_GL} /GS- /Gy")
         SET(CMAKE_CXX_FLAGS_DEBUG "/MDd")
     ENDIF()
     SET(CMAKE_EXE_LINKER_FLAGS "/INCREMENTAL:NO /NODEFAULTLIB:MSVCRT /OPT:REF /OPT:ICF")
@@ -122,14 +130,16 @@ IF(MSVC)
 ENDIF()
 
 IF(MUSL_STATIC)
-    MESSAGE(STATUS "[UMSKT] Performing a fully static build using muslc")
+    SET(UMSKT_STATIC_EXE ON)
+ENDIF()
+IF(UMSKT_STATIC_EXE)
+    MESSAGE(STATUS "[UMSKT] Performing a fully static build")
     SET(BUILD_SHARED_LIBS OFF)
 
-    SET(CMAKE_EXE_LINKER_FLAGS "-static -static-libgcc -static-libstdc++")
-    SET(CMAKE_SHARED_LINKER_FLAGS "-static -static-libgcc -static-libstdc++")
+    # -static links the C library, the C++ runtime and the compiler runtime
+    # statically, with GCC and with clang. The link flags are not compile flags.
+    SET(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
     SET(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
-    SET(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -static-libgcc -static-libstdc++")
-    SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -static-libgcc -static-libstdc++")
 ENDIF()
 
 # MinGW on Windows is one freestanding pipeline, compiled -m32 and -m64.
@@ -433,7 +443,10 @@ if (UMSKT_BUILD_LIBRARY)
         set_target_properties(libumskt PROPERTIES
             VERSION ${UMSKT_API_VERSION_STRING}
             SOVERSION ${UMSKT_API_VERSION_STRING})
-        if (APPLE OR CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_NAME MATCHES "FreeBSD")
+        if (UMSKT_CLANG_RETRO_FREEBSD)
+            # The clang-retro FreeBSD sysroot has no C++ runtime. The library does not need one.
+            set(UMSKT_CXX_RUNTIME "")
+        elseif (APPLE OR CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_NAME MATCHES "FreeBSD")
             set(UMSKT_CXX_RUNTIME "c++")
         elseif (MSVC)
             set(UMSKT_CXX_RUNTIME "")

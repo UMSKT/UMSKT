@@ -4,29 +4,64 @@ This document tells you how to build UMSKT for each target.
 
 ## Targets and toolchains
 
+LLVM (clang) is the first-party compiler of UMSKT. The CI workflows build each target with clang, clang-cl or clang-retro. Other compilers (GCC, MSVC `cl.exe`) can also build the hosted targets, but CI does not examine them.
+
 | Target | Toolchain | Host | CMake toolchain file |
 | --- | --- | --- | --- |
-| Linux, macOS, FreeBSD | The system C++ compiler (GCC or clang) | Same as the target | None |
+| Linux x86_64, x86 and aarch64 (static) | clang | Same as the target (x86 with `-m32`) | None |
+| macOS x86_64 and arm64 | Apple clang | macOS | None |
+| FreeBSD x86 (3.0 and later, static) | clang-retro, sysroot `i386-unknown-freebsd` | Linux x86_64 | `cmake/toolchains/clang-retro-freebsd.cmake` |
 | Windows x86 (95, 98, ME, NT 4.0 and later) | clang-retro, sysroot `win9x-msvcrt` | Linux x86_64, or Windows with the clang-retro Windows package | `cmake/toolchains/clang-retro-win-x86.cmake` |
 | Windows x64 (XP x64, Server 2003 x64 and later) | clang-retro, sysroot `win-vista-x64` | Same as Windows x86 | `cmake/toolchains/clang-retro-win-x64.cmake` |
-| Windows ARM and ARM64 | MSVC | Windows | None |
+| Windows ARM64 | clang-cl (Visual Studio ClangCL toolset) | Windows | None |
 | MS-DOS (i386, DOS/32A stub) | clang-retro, sysroot `i386-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos32.cmake` |
 | Emscripten | emsdk | All | The emsdk toolchain file |
 
 The Windows x86 and x64 programs are freestanding. They use the C runtime in `src/windows/crt_win32.cpp` and import only `kernel32.dll`. The sysroot gives only the headers and the `kernel32` import library.
 
-## Hosted build (Linux, macOS, FreeBSD)
+## Hosted build (Linux, macOS)
 
-1. Install CMake 3.12 or later, a C++17 compiler and `make` or Ninja.
+1. Install CMake 3.12 or later, clang and `make` or Ninja.
 2. Configure and build:
 
    ```sh
-   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+   CC=clang CXX=clang++ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
    cmake --build build --parallel
    ```
 
 3. Optional: add `-DUMSKT_BUILD_TESTS=ON` to build the tests. Refer to [TESTING.md](TESTING.md).
 4. Optional: add `-DUMSKT_BUILD_LIBRARY=ON` to build the library `libumskt` with its C interface. Add `-DBUILD_SHARED_LIBS=ON` to make a shared library. Refer to [LIBRARY.md](LIBRARY.md).
+5. Optional (Linux): add `-DUMSKT_STATIC_EXE=ON` to link the program statically. The CI release programs are static. For a 32-bit x86 program on an x86_64 computer, install `gcc-multilib` and `g++-multilib` and add `-DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32`. `MUSL_STATIC` is the earlier name of `UMSKT_STATIC_EXE`.
+
+## FreeBSD build
+
+1. Install clang-retro with the `i386-unknown-freebsd` sysroot (refer to [Install clang-retro](#install-clang-retro)).
+2. Configure and build:
+
+   ```sh
+   cmake -S . -B build-freebsd -DCMAKE_BUILD_TYPE=Release \
+         -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-freebsd.cmake
+   cmake --build build-freebsd --parallel
+   ```
+
+The program is `build-freebsd/umskt`. It is a static 32-bit x86 program for FreeBSD 3.0 and later. 64-bit FreeBSD runs it with its 32-bit compatibility layer. The C library is picolibc, from the sysroot. The sysroot has no C++ standard library, so the toolchain file adds `-nostdlib++ -fno-exceptions -fno-rtti`.
+
+To run the program on Linux x86, build `bsdrun` from clang-retro:
+
+```sh
+cc -O2 -o bsdrun "$CLANG_RETRO_ROOT/share/clang-retro/bsdrun.c"
+./bsdrun build-freebsd/umskt -l
+```
+
+## Windows ARM64 build
+
+1. Install Visual Studio with the C++ tools for ARM64 and the C++ Clang tools for Windows.
+2. Configure and build:
+
+   ```sh
+   cmake -G "Visual Studio 18 2026" -A ARM64 -T ClangCL -DWINDOWS_ARM=ON -S . -B build-arm64
+   cmake --build build-arm64 --config Release
+   ```
 
 ## Install clang-retro
 

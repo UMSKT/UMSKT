@@ -24,75 +24,54 @@ on:
   push:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**'] # If only these files are edited, skip
-  pull_request: 
+  pull_request:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
 
+# Static Linux programs, compiled with clang (LLVM), the first-party compiler
+# of UMSKT. The static link (UMSKT_STATIC_EXE) uses the C library of the
+# runner. UMSKT does not use the parts of glibc that need dynamic loading.
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - arch: x86
-            runner: ubuntu-latest
-            use_alpine: true
           - arch: x86_64
             runner: ubuntu-latest
-            use_alpine: true
+            cflags: ""
+            packages: ""
+          - arch: x86
+            runner: ubuntu-latest
+            cflags: "-m32"
+            packages: "gcc-multilib g++-multilib"
           - arch: aarch64
             runner: ubuntu-24.04-arm
-            use_alpine: false
+            cflags: ""
+            packages: ""
     runs-on: ${{ matrix.runner }}
+    env:
+      CC: clang
+      CXX: clang++
     steps:
     - name: Checkout Source Tree
       uses: actions/checkout@v7
 
-    # Alpine runs in a Docker container. The jirutka/setup-alpine action is not
-    # used: it depends on webiny/action-post-run, which targets Node.js 20.
-    # alpine-target.sh runs a step script in the container, as the runner user.
-    # linux32 makes uname report i686 in the x86 container, so CMake sees x86.
-    - name: Setup latest Alpine Linux
-      if: ${{ matrix.use_alpine }}
-      run: |
-        case "${{ matrix.arch }}" in
-          x86) platform=linux/386; personality=linux32 ;;
-          x86_64) platform=linux/amd64; personality= ;;
-          *) echo "No Alpine platform for ${{ matrix.arch }}" >&2; exit 1 ;;
-        esac
-        printf '%s\n' 'FROM alpine:latest' 'RUN apk add --no-cache bash build-base cmake git musl-dev' |
-          docker build --platform "$platform" -t umskt-alpine -
-        mkdir -p "$RUNNER_TEMP/alpine-bin"
-        {
-          echo '#!/bin/sh'
-          echo "exec docker run --rm --platform $platform"' -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$PWD" umskt-alpine '"$personality"' bash -e "$@"'
-        } > "$RUNNER_TEMP/alpine-bin/alpine-target.sh"
-        chmod +x "$RUNNER_TEMP/alpine-bin/alpine-target.sh"
-        echo "$RUNNER_TEMP/alpine-bin" >> "$GITHUB_PATH"
-
-    - name: Install Dependencies (Ubuntu ARM64)
-      if: ${{ !matrix.use_alpine }}
+    - name: Install Dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y build-essential cmake git pkg-config
+        sudo apt-get install -y clang cmake pkg-config ${{ matrix.packages }}
 
-    - name: Configure and build UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-        shell: alpine-target.sh {0}
+    - name: Configure and build UMSKT
+      run: |
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+          -DUMSKT_STATIC_EXE=ON -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON \
+          -DCMAKE_C_FLAGS="${{ matrix.cflags }}" -DCMAKE_CXX_FLAGS="${{ matrix.cflags }}"
+        cmake --build build --parallel
+        file build/umskt
 
-    - name: Configure and build UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-
-    - name: Test UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
+    - name: Test UMSKT
       run: |
         cd build
         echo Test 1 - generating key \(BINK1998\)
@@ -101,28 +80,14 @@ jobs:
         ./umskt -b 5A -c 640 -s 069420,999999 -v
         echo Test 3 - generating confid
         ./umskt -i 253286028742154311079061239762245184619981623171292574
-      shell: alpine-target.sh {0}
+        echo Test 4 - PIDGEN2 key
+        ./umskt -V 06099-OEM-0009516-11111
 
-    - name: Test UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
+    - name: Run known-vector tests
+      run: ctest --test-dir build --output-on-failure
 
-    - name: Run known-vector tests (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      run: |
-        cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Release -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
-        cmake --build build-tests --parallel
-        ctest --test-dir build-tests --output-on-failure
-
-    - name: Test the shared library and its C interface (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
+    - name: Test the shared library and its C interface
+      if: ${{ matrix.cflags == '' }}
       run: |
         cmake -S . -B build-shared -DCMAKE_BUILD_TYPE=Release -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX="$PWD/stage"
         cmake --build build-shared --parallel
@@ -134,92 +99,16 @@ jobs:
           '  int r = ConfirmationID_Generate("253286028742154311079061239762245184619981623171292574", c, 0, NULL, 0);' \
           '  puts(c); return r != UMSKT_CONFID_SUCCESS || UMSKT_GetApiVersion() != UMSKT_API_VERSION; }' > consumer.c
         export PKG_CONFIG_PATH="$PWD/stage/lib/pkgconfig"
-        cc -std=c89 -pedantic -Werror consumer.c $(pkg-config --cflags --libs umskt) -o consumer
+        clang -std=c89 -pedantic -Werror consumer.c $(pkg-config --cflags --libs umskt) -o consumer
         LD_LIBRARY_PATH="$PWD/stage/lib" ./consumer
 
     - name: Move files to correct directory
       run: |
-          mkdir -p build/actions_upload
-          mv build/umskt build/actions_upload/umskt
+        mkdir -p build/actions_upload
+        mv build/umskt build/actions_upload/umskt
 
     - name: Upload build artifact
       uses: actions/upload-artifact@v7
       with:
         name: UMSKT-Linux-${{ matrix.arch }}-static
         path: build/actions_upload
-
-    - name: Configure and build static internal deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=OFF CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-        shell: alpine-target.sh {0}
-
-    - name: Configure and build static internal deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=OFF CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-
-    - name: Test static internal deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
-      shell: alpine-target.sh {0}
-
-    - name: Test static internal deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
-
-    - name: Configure and build shared deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-        shell: alpine-target.sh {0}
-
-    - name: Configure and build shared deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-
-    - name: Test shared deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
-      shell: alpine-target.sh {0}
-
-    - name: Test shared deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574

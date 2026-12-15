@@ -31,7 +31,7 @@ The tests do not examine the CLI. The CI workflows examine the CLI.
 
 ## Requirements
 
-- A hosted build: Linux, macOS, FreeBSD, or Windows with MSVC.
+- A hosted build: Linux, macOS, FreeBSD, or Windows with MSVC or clang-cl. For the FreeBSD build (clang-retro), run `tests/umskt_tests` and `tests/umskt_c_api_test` with `bsdrun` on Linux. Refer to [BUILDING.md](BUILDING.md).
 - CMake 3.20 or later, for `ctest --test-dir`.
 
 You cannot build the tests for the freestanding Windows, MS-DOS or Emscripten targets. If you set `UMSKT_BUILD_TESTS` for these targets, CMake shows a warning and does not add the tests.

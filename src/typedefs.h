@@ -23,11 +23,13 @@
 #ifndef UMSKT_TYPEDEFS_H
 #define UMSKT_TYPEDEFS_H
 
-#include <cstdint>
-#include <cstdbool>
+// C headers, not <cstdint> and the other C++ forms: the clang-retro FreeBSD
+// sysroot has no C++ standard library headers.
+#include <stdint.h>
+#include <stdbool.h>
 
 #ifdef DEBUG
-#include <cassert>
+#include <assert.h>
 #else
 #define assert(x) /* nothing */
 #endif

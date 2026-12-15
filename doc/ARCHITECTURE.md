@@ -74,4 +74,4 @@ Refer to [LIBRARY.md](LIBRARY.md) for the functions and for the procedure to lin
 
 The compile options and definitions of the freestanding Windows build apply to `umskt` and `umskt_core`. If you add an option for the freestanding build, add it to the two targets. Use the `UMSKT_COMPILE_TARGETS` list in `CMakeLists.txt` for this.
 
-The hosted targets are Linux, macOS, FreeBSD and Windows with MSVC. The freestanding Windows build (clang-retro), the MS-DOS build (clang-retro) and the Emscripten build do not make `libumskt` or `umskt_tests`.
+The hosted targets are Linux, macOS, FreeBSD (clang-retro) and Windows with MSVC or clang-cl. The freestanding Windows build (clang-retro), the MS-DOS build (clang-retro) and the Emscripten build do not make `libumskt` or `umskt_tests`.
