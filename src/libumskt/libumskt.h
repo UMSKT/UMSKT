@@ -60,6 +60,39 @@ enum {
     UMSKT_PROGRESS_VERIFY = 3
 };
 
+/**
+ * A receiver of progress reports (interface).
+ *
+ * The library reports long operations (point multiplication, the key
+ * search, validation) to one sink. A C caller uses UMSKT::setProgress with a
+ * function pointer: the library then wraps the function in a sink. A C++
+ * caller can derive from this class and use UMSKT::setProgressSink.
+ *
+ * The destructor is protected and not virtual: the library never deletes a
+ * sink. The caller owns it and keeps it valid while it is set.
+ */
+class ProgressSink {
+public:
+    /**
+     * Receive a progress report.
+     *
+     * @param phase One of UMSKT_PROGRESS_MUL, UMSKT_PROGRESS_GEN or UMSKT_PROGRESS_VERIFY.
+     * @param current The completed amount of work.
+     * @param total The full amount of work.
+     */
+    virtual void report(int phase, unsigned current, unsigned total) = 0;
+
+    /**
+     * End the current progress line, because other output follows
+     * (UMSKT_PROGRESS_BREAK).
+     */
+    virtual void lineBreak() = 0;
+
+protected:
+    /** Only a derived class can destroy a sink. */
+    ~ProgressSink() = default;
+};
+
 class UMSKT {
 public:
     class PIDGEN2;
@@ -107,6 +140,13 @@ public:
      * @param user A pointer that is given to each call of fn.
      */
     static void setProgress(ProgressFn fn, void *user);
+    /**
+     * Set the progress sink. This replaces a callback from setProgress.
+     *
+     * @param sink The sink, or NULL to stop progress reports. The caller
+     *             keeps the ownership and keeps the sink valid while it is set.
+     */
+    static void setProgressSink(ProgressSink *sink);
     /**
      * Turn progress reports for elliptic curve point multiplication on or off.
      *

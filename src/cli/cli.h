@@ -77,15 +77,77 @@ struct Options {
     ACTIVATION_ALGORITHM activationMode;
 };
 
-/** State of the progress bar. */
-struct ProgressCtx {
-    unsigned key_index;
-    unsigned key_count;
-    int last_percent;
-    int last_phase;
-    int active;
-    int verbose_layout;
-    int line_open;
+/**
+ * The progress bar of the CLI on the standard error output. It receives the
+ * progress reports of libumskt through the ProgressSink interface.
+ */
+class ProgressBar final : public ProgressSink {
+public:
+    /**
+     * Start a run of keys and set this bar as the progress sink of libumskt.
+     *
+     * @param keyCount Number of keys in the run.
+     * @param verboseLayout true to show the labels of the library operations.
+     */
+    void begin(unsigned keyCount, bool verboseLayout);
+
+    /**
+     * Start the next key of the run.
+     *
+     * @param index Index of the key, from 0.
+     */
+    void startKey(unsigned index);
+
+    /** End the run and remove this bar as the progress sink. */
+    void end();
+
+    /** Clear the open progress line, if there is one. */
+    void clearLine();
+
+    /**
+     * Draw the bar for a progress report.
+     *
+     * @param phase Progress phase.
+     * @param current Current step.
+     * @param total Total number of steps.
+     */
+    void report(int phase, unsigned current, unsigned total) override;
+
+    /** End the open progress line, because other output follows. */
+    void lineBreak() override;
+
+private:
+    /**
+     * Write one progress line, padded with spaces.
+     *
+     * @param body Text of the line.
+     */
+    void writePadded(const char *body);
+
+    /**
+     * Get the label of a phase.
+     *
+     * @param phase Progress phase.
+     * @return Label text.
+     */
+    const char *phaseLabel(int phase) const;
+
+    /**
+     * Draw the bar again if the phase or the percentage changed.
+     *
+     * @param phase Progress phase.
+     * @param current Current step.
+     * @param total Total number of steps. If 0, nothing is drawn.
+     */
+    void drawBar(int phase, unsigned current, unsigned total);
+
+    unsigned keyIndex_ = 0;
+    unsigned keyCount_ = 0;
+    int lastPercent_ = -1;
+    int lastPhase_ = -1;
+    bool active_ = false;
+    bool verboseLayout_ = false;
+    bool lineOpen_ = false;
 };
 
 /**
@@ -147,17 +209,14 @@ struct Command {
     int (*run)(Options *options, const char *json, int length);
 };
 
-/** Progress state of the CLI, defined in progress.cpp. */
-extern ProgressCtx g_progress_ctx;
+/** The progress bar of the CLI, defined in progress.cpp. */
+extern ProgressBar g_progress;
 
 // output.cpp: Text output to the console.
 void out_text(const char *text);
 void outf(const char *fmt, ...);
 void err_text(const char *text);
 
-// progress.cpp: Progress bar on the standard error output.
-void progress_clear_line(void);
-void progress_callback(int phase, unsigned current, unsigned total, void *user);
 
 // util.cpp: String parsing and file input.
 int streq(const char *a, const char *b);

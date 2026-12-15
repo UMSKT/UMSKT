@@ -22,16 +22,62 @@
 
 #include "libumskt.h"
 
-static UMSKT::ProgressFn g_progress_fn = NULL;
-static void *g_progress_user = NULL;
+namespace {
+
+/**
+ * The adapter from the C callback of setProgress to the ProgressSink
+ * interface.
+ */
+class CallbackSink final : public ProgressSink {
+public:
+    /**
+     * Set the callback.
+     *
+     * @param fn The callback.
+     * @param user The pointer that is given to each call of fn.
+     */
+    void set(UMSKT::ProgressFn fn, void *user) {
+        fn_ = fn;
+        user_ = user;
+    }
+
+    /** Send a report to the callback. */
+    void report(int phase, unsigned current, unsigned total) override {
+        fn_(phase, current, total, user_);
+    }
+
+    /** Send UMSKT_PROGRESS_BREAK to the callback. */
+    void lineBreak() override {
+        fn_(UMSKT_PROGRESS_BREAK, 0, 0, user_);
+    }
+
+private:
+    UMSKT::ProgressFn fn_ = NULL;
+    void *user_ = NULL;
+};
+
+} // namespace
+
+/** The sink of setProgress. */
+static CallbackSink g_callback_sink;
+/** The current sink, or NULL. */
+static ProgressSink *g_sink = NULL;
 static int g_mul_progress = 0;
 static int g_ec_progress_phase = UMSKT_PROGRESS_MUL;
 static int g_progress_suspended = 0;
 static char g_progress_label[24];
 
 void UMSKT::setProgress(ProgressFn fn, void *user) {
-    g_progress_fn = fn;
-    g_progress_user = user;
+    if (!fn) {
+        g_sink = NULL;
+        return;
+    }
+    g_callback_sink.set(fn, user);
+    g_sink = &g_callback_sink;
+}
+
+void UMSKT::setProgressSink(ProgressSink *sink) {
+    g_sink = sink;
 }
 
 void UMSKT::setMulProgress(int on) {
@@ -65,7 +111,7 @@ const char *UMSKT::getProgressLabel(void) {
  * @return 1 if multiplication progress is on and a callback is set, 0 if not.
  */
 extern "C" int umskt_mul_progress_enabled(void) {
-    return g_mul_progress && g_progress_fn != NULL;
+    return g_mul_progress && g_sink != NULL;
 }
 
 /**
@@ -87,16 +133,16 @@ extern "C" void umskt_report_progress(int phase, unsigned current, unsigned tota
 }
 
 void UMSKT::suspendProgressLine(void) {
-    if (g_progress_fn && !g_progress_suspended) {
-        g_progress_fn(UMSKT_PROGRESS_BREAK, 0, 0, g_progress_user);
+    if (g_sink && !g_progress_suspended) {
+        g_sink->lineBreak();
         g_progress_suspended = 1;
     }
 }
 
 void UMSKT::reportProgress(int phase, unsigned current, unsigned total) {
-    if (g_progress_fn) {
+    if (g_sink) {
         g_progress_suspended = 0;
-        g_progress_fn(phase, current, total, g_progress_user);
+        g_sink->report(phase, current, total);
     }
 }
 

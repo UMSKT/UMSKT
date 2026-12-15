@@ -25,6 +25,7 @@ The test suites are:
 | `BINK1998` | `src/libumskt/pidgen3/BINK1998.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate. |
 | `BINK2002` | `src/libumskt/pidgen3/BINK2002.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate, serial range. |
 | `KeyLayoutTest` | `src/libumskt/pidgen3/Scheme.h` | A typed test for each scheme: Unpack, Pack and Base24 give the same raw value for 2000 keys. The `KeyLayout` concept is checked at compile time. |
+| `Progress` | `src/libumskt/debugoutput.cpp` | A `ProgressSink` receives the reports of a key search, and the C callback adapter of `setProgress`. |
 | `ConfID` | `src/libumskt/confid/confid.cpp`, `confid_math.cpp` | Confirmation IDs for known installation IDs, the error codes, the field laws of `Residue`, an invalid `ConfidMode`, and two threads with different modes at the same time. |
 | `CliOptions` | `src/cli/options.cpp` | The defaults and each option group, `--help`, `--version` and errors. |
 | `CliUtil` | `src/cli/util.cpp` | Decimal and hexadecimal parsing and the string helpers. |

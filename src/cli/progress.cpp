@@ -8,18 +8,47 @@
 
 #include "cli.h"
 
-/** Progress state of the CLI. pidgen.cpp also uses it. */
-ProgressCtx g_progress_ctx;
+/** The progress bar of the CLI. pidgen.cpp uses it. */
+ProgressBar g_progress;
 /** Width of the progress line, in characters. */
 static const unsigned PROGRESS_LINE_WIDTH = 72;
 
 /**
+ * Start a run of keys and set this bar as the progress sink of libumskt.
+ */
+void ProgressBar::begin(unsigned keyCount, bool verboseLayout) {
+    keyIndex_ = 0;
+    keyCount_ = keyCount;
+    lastPercent_ = -1;
+    lastPhase_ = -1;
+    active_ = true;
+    verboseLayout_ = verboseLayout;
+    lineOpen_ = false;
+    UMSKT::setProgressSink(this);
+}
+
+/**
+ * Start the next key of the run.
+ */
+void ProgressBar::startKey(unsigned index) {
+    keyIndex_ = index;
+    lastPercent_ = -1;
+    lastPhase_ = -1;
+}
+
+/**
+ * End the run and remove this bar as the progress sink.
+ */
+void ProgressBar::end() {
+    UMSKT::setProgressSink(NULL);
+    active_ = false;
+}
+
+/**
  * Write one progress line to the standard error output. The line starts with a carriage return and is
  * padded with spaces to PROGRESS_LINE_WIDTH.
- *
- * @param body Text of the progress line.
  */
-static void progress_write_padded(const char *body) {
+void ProgressBar::writePadded(const char *body) {
     char line[80];
     unsigned i;
     unsigned len = 0;
@@ -33,43 +62,43 @@ static void progress_write_padded(const char *body) {
     }
     line[1 + PROGRESS_LINE_WIDTH] = 0;
     err_text(line);
-    g_progress_ctx.line_open = 1;
+    lineOpen_ = true;
 }
 
 /**
  * Clear the open progress line, if there is one, and put the cursor at the start of the line.
  */
-void progress_clear_line(void) {
-    if (g_progress_ctx.line_open) {
-        progress_write_padded("");
+void ProgressBar::clearLine() {
+    if (lineOpen_) {
+        writePadded("");
         err_text("\r");
-        g_progress_ctx.line_open = 0;
+        lineOpen_ = false;
     }
 }
 
 /**
  * Clear the open progress line, if there is one, start a new line, and reset the progress state.
  */
-static void progress_break_line(void) {
-    if (g_progress_ctx.line_open) {
-        progress_write_padded("");
-        err_text("\n");
-        g_progress_ctx.line_open = 0;
+void ProgressBar::lineBreak() {
+    if (!active_) {
+        return;
     }
-    g_progress_ctx.last_phase = -1;
-    g_progress_ctx.last_percent = -1;
+    if (lineOpen_) {
+        writePadded("");
+        err_text("\n");
+        lineOpen_ = false;
+    }
+    lastPhase_ = -1;
+    lastPercent_ = -1;
 }
 
 /**
  * Get the label to show for a progress phase. In the verbose layout the label of the current library
  * operation is used, if there is one.
- *
- * @param phase Progress phase (UMSKT_PROGRESS_MUL, UMSKT_PROGRESS_GEN or UMSKT_PROGRESS_VERIFY).
- * @return Label text.
  */
-static const char *progress_phase_label(int phase) {
+const char *ProgressBar::phaseLabel(int phase) const {
     const char *op = UMSKT::getProgressLabel();
-    if (g_progress_ctx.verbose_layout && op && op[0]) {
+    if (verboseLayout_ && op && op[0]) {
         return op;
     }
     if (phase == UMSKT_PROGRESS_GEN) {
@@ -84,12 +113,8 @@ static const char *progress_phase_label(int phase) {
 /**
  * Draw the progress bar for a phase. The bar is drawn again only when the phase or the percentage
  * changes.
- *
- * @param phase Progress phase.
- * @param current Current step.
- * @param total Total number of steps. If 0, nothing is drawn.
  */
-static void progress_draw_bar(int phase, unsigned current, unsigned total) {
+void ProgressBar::drawBar(int phase, unsigned current, unsigned total) {
     char body[80];
     unsigned percent;
     unsigned filled;
@@ -103,55 +128,45 @@ static void progress_draw_bar(int phase, unsigned current, unsigned total) {
         current = total;
     }
     percent = (current * 100u) / total;
-    if (g_progress_ctx.last_phase == phase &&
-        (int)percent == g_progress_ctx.last_percent &&
+    if (lastPhase_ == phase &&
+        (int)percent == lastPercent_ &&
         current != total &&
         current != 0 &&
         current != 1) {
         return;
     }
-    g_progress_ctx.last_phase = phase;
-    g_progress_ctx.last_percent = (int)percent;
+    lastPhase_ = phase;
+    lastPercent_ = (int)percent;
     filled = (current * width) / total;
     body[0] = '[';
     for (i = 0; i < width; i++) {
         body[1 + i] = (i < filled) ? '#' : '-';
     }
-    label = progress_phase_label(phase);
-    if (g_progress_ctx.key_count > 1) {
+    label = phaseLabel(phase);
+    if (keyCount_ > 1) {
         snprintf(body + 1 + width, sizeof(body) - (1 + width),
                  "] %3u%% %s (%u/%u)",
-                 percent, label, g_progress_ctx.key_index + 1, g_progress_ctx.key_count);
+                 percent, label, keyIndex_ + 1, keyCount_);
     } else {
         snprintf(body + 1 + width, sizeof(body) - (1 + width),
                  "] %3u%% %s", percent, label);
     }
-    progress_write_padded(body);
+    writePadded(body);
 }
 
 /**
- * Progress callback that libumskt calls during long operations. It draws or breaks the progress line.
- *
- * @param phase Progress phase, or UMSKT_PROGRESS_BREAK to end the line.
- * @param current Current step.
- * @param total Total number of steps.
- * @param user Pointer to the ProgressCtx of the CLI.
+ * Draw or break the progress line for a report from libumskt.
  */
-void progress_callback(int phase, unsigned current, unsigned total, void *user) {
-    ProgressCtx *ctx = (ProgressCtx *)user;
-    if (!ctx || !ctx->active) {
+void ProgressBar::report(int phase, unsigned current, unsigned total) {
+    if (!active_) {
         return;
     }
-    if (phase == UMSKT_PROGRESS_BREAK) {
-        progress_break_line();
-        return;
-    }
-    if (ctx->verbose_layout && ctx->last_phase != -1 && ctx->last_phase != phase) {
-        progress_break_line();
+    if (verboseLayout_ && lastPhase_ != -1 && lastPhase_ != phase) {
+        lineBreak();
     }
     if (phase == UMSKT_PROGRESS_MUL ||
         phase == UMSKT_PROGRESS_GEN ||
         phase == UMSKT_PROGRESS_VERIFY) {
-        progress_draw_bar(phase, current, total);
+        drawBar(phase, current, total);
     }
 }

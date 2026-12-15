@@ -130,17 +130,9 @@ static int load_bink(const Options *options, const char *json, int length, PIDGE
  * @param options Parsed options.
  */
 static void progress_begin(const Options *options) {
-    if (!options->progress) {
-        return;
+    if (options->progress) {
+        g_progress.begin((unsigned)options->numKeys, options->verbose != 0);
     }
-    g_progress_ctx.key_index = 0;
-    g_progress_ctx.key_count = (unsigned)options->numKeys;
-    g_progress_ctx.last_percent = -1;
-    g_progress_ctx.last_phase = -1;
-    g_progress_ctx.active = 1;
-    g_progress_ctx.verbose_layout = options->verbose;
-    g_progress_ctx.line_open = 0;
-    UMSKT::setProgress(progress_callback, &g_progress_ctx);
 }
 
 /**
@@ -150,8 +142,7 @@ static void progress_begin(const Options *options) {
  */
 static void progress_end(const Options *options) {
     if (options->progress) {
-        UMSKT::setProgress(NULL, NULL);
-        g_progress_ctx.active = 0;
+        g_progress.end();
     }
 }
 
@@ -178,9 +169,7 @@ static int generate_keys(const Options *options, const PIDGEN3::Curve &bink, Mak
     progress_begin(options);
     for (int i = 0; i < total; i++) {
         if (options->progress) {
-            g_progress_ctx.key_index = (unsigned)count;
-            g_progress_ctx.last_percent = -1;
-            g_progress_ctx.last_phase = -1;
+            g_progress.startKey((unsigned)count);
         }
         makeKey(pKey);
         if (options->progress) {
@@ -191,7 +180,7 @@ static int generate_keys(const Options *options, const PIDGEN3::Curve &bink, Mak
         if (options->progress) {
             UMSKT::setMulProgress(0);
             UMSKT::setProgressLabel(NULL);
-            progress_clear_line();
+            g_progress.clearLine();
         }
         if (valid) {
             print_key(pKey, options->nodashes);
@@ -218,7 +207,7 @@ static int generate_keys(const Options *options, const PIDGEN3::Curve &bink, Mak
 
     if (gaveUp || count < options->numKeys) {
         if (options->progress) {
-            progress_clear_line();
+            g_progress.clearLine();
         }
         out_text("ERROR: failed to generate a valid product key\n");
         return 1;

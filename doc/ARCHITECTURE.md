@@ -18,13 +18,13 @@ This document gives the source layout of UMSKT and the build targets.
 
 | File | Function |
 | --- | --- |
-| `cli.h` | Shared types (`Options`, `CurveStrings`, `Command`, `ProgressCtx`) and function declarations. |
+| `cli.h` | Shared types (`Options`, `CurveStrings`, `Command`, `ProgressBar`) and function declarations. |
 | `main.cpp` | Entry point. Checks the limits of the options, then runs the command of the mode. |
 | `commands.cpp` | The command table: one `Command` (mode, use of `keys.json`, run function) for each mode. |
 | `options.cpp` | Parses the command-line arguments. |
 | `help.cpp` | Shows the usage text. |
 | `output.cpp` | Writes text to the standard output and the standard error output. |
-| `progress.cpp` | Shows the progress bar. |
+| `progress.cpp` | Shows the progress bar. `ProgressBar` implements the `ProgressSink` interface of libumskt. |
 | `util.cpp` | Parses numbers and reads files and the standard input. |
 | `keysfile.cpp` | Reads the BINK and product data from `keys.json`. `CurveStrings` frees its strings in its destructor. |
 | `pidgen.cpp` | Generates and validates PIDGEN3 (BINK) product keys. |
@@ -82,6 +82,15 @@ Rules for the classes:
 * `search`: R = cG for a random c, then the candidates R + G, R + 2G, ... for at most 4096 attempts, with progress output.
 
 A scheme gives only its own parts. The C++20 concept `umskt::KeyLayout` lists them: `Fields`, `kFieldBits`, `kSquareSignature`, `Pack`, `Unpack`, `verifyScalars`, `checkPoint` and `describe`. A scheme that does not have one of these parts does not compile. To add a scheme, write these parts and derive from `PIDGEN3::Scheme`.
+
+### Progress output
+
+The library sends progress reports to one `ProgressSink` (`src/libumskt/libumskt.h`). The interface has two functions: `report(phase, current, total)` and `lineBreak()`.
+
+* A C++ caller derives from `ProgressSink` and calls `UMSKT::setProgressSink`. The CLI progress bar does this.
+* A C caller gives a function pointer to `UMSKT::setProgress`. The library wraps the function in an adapter sink.
+
+The library does not delete a sink. The caller owns the sink and keeps it valid while it is set.
 
 ### C interface
 

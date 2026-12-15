@@ -263,3 +263,87 @@ TYPED_TEST(KeyLayoutTest, RawRoundTrip) {
         EXPECT_EQ(decoded[1], raw[1]);
     }
 }
+
+/**
+ * A progress sink that counts the reports and the line breaks.
+ */
+class RecordingSink final : public ProgressSink {
+public:
+    /** Count a report and keep its phase. */
+    void report(int phase, unsigned current, unsigned total) override {
+        (void)current;
+        (void)total;
+        reports++;
+        lastPhase = phase;
+    }
+
+    /** Count a line break. */
+    void lineBreak() override { breaks++; }
+
+    unsigned reports = 0;
+    unsigned breaks = 0;
+    int lastPhase = -1;
+};
+
+/**
+ * A C++ sink receives the reports of a key search. A line break is sent one
+ * time until the next report.
+ */
+TEST(Progress, SinkReceivesReports) {
+    LoadedCurve c(kBink2E);
+    RecordingSink sink;
+    char key[PK_LENGTH + NULL_TERMINATOR];
+
+    UMSKT::setProgressSink(&sink);
+    EXPECT_TRUE(PIDGEN3::BINK1998::Generate(c.curve, 640000000u, 0, key));
+    UMSKT::suspendProgressLine();
+    UMSKT::suspendProgressLine();
+    UMSKT::setProgressSink(NULL);
+    UMSKT::reportProgress(UMSKT_PROGRESS_GEN, 1, 2);
+
+    EXPECT_GE(sink.reports, 3u);
+    EXPECT_EQ(sink.lastPhase, (int)UMSKT_PROGRESS_GEN);
+    EXPECT_EQ(sink.breaks, 1u);
+}
+
+/**
+ * Counts the calls of progressCounter.
+ */
+struct CallbackCounts {
+    unsigned reports;
+    unsigned breaks;
+};
+
+/**
+ * A C progress callback for the test: it counts the calls.
+ *
+ * @param phase Progress phase.
+ * @param current Not used.
+ * @param total Not used.
+ * @param user Pointer to a CallbackCounts.
+ */
+static void progressCounter(int phase, unsigned current, unsigned total, void *user) {
+    (void)current;
+    (void)total;
+    CallbackCounts *counts = static_cast<CallbackCounts *>(user);
+    if (phase == UMSKT_PROGRESS_BREAK) {
+        counts->breaks++;
+    } else {
+        counts->reports++;
+    }
+}
+
+/**
+ * The C callback of setProgress receives reports through the adapter sink,
+ * and setProgress(NULL, NULL) stops them.
+ */
+TEST(Progress, CallbackAdapter) {
+    CallbackCounts counts = {0, 0};
+    UMSKT::setProgress(progressCounter, &counts);
+    UMSKT::reportProgress(UMSKT_PROGRESS_GEN, 1, 2);
+    UMSKT::suspendProgressLine();
+    UMSKT::setProgress(NULL, NULL);
+    UMSKT::reportProgress(UMSKT_PROGRESS_GEN, 2, 2);
+    EXPECT_EQ(counts.reports, 1u);
+    EXPECT_EQ(counts.breaks, 1u);
+}
