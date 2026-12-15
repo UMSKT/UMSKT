@@ -21,11 +21,19 @@
 CMAKE_MINIMUM_REQUIRED(VERSION 3.12)
 PROJECT(UMSKT)
 
-# Force TDM-GCC on Windows if not using MSVC
+# Use TDM-GCC on a Windows host if it is installed and MSVC is not in use.
+# Set UMSKT_TDM_GCC_ROOT to use a different TDM-GCC folder.
+# Do not change the compiler when you cross-compile from a different host.
+set(UMSKT_TDM_GCC_ROOT "C:/TDM-GCC-64" CACHE PATH "TDM-GCC root folder")
 if (WIN32 AND NOT MSVC)
-    set(CMAKE_C_COMPILER "C:/TDM-GCC-64/bin/gcc.exe" CACHE FILEPATH "C Compiler" FORCE)
-    set(CMAKE_CXX_COMPILER "C:/TDM-GCC-64/bin/g++.exe" CACHE FILEPATH "C++ Compiler" FORCE)
-    message(STATUS "[UMSKT] Forcing use of TDM-GCC in C:/TDM-GCC-64")
+    if (CMAKE_HOST_WIN32 AND EXISTS "${UMSKT_TDM_GCC_ROOT}/bin/g++.exe")
+        set(CMAKE_C_COMPILER "${UMSKT_TDM_GCC_ROOT}/bin/gcc.exe" CACHE FILEPATH "C Compiler" FORCE)
+        set(CMAKE_CXX_COMPILER "${UMSKT_TDM_GCC_ROOT}/bin/g++.exe" CACHE FILEPATH "C++ Compiler" FORCE)
+        set(CMAKE_RC_COMPILER "${UMSKT_TDM_GCC_ROOT}/bin/windres.exe")
+        message(STATUS "[UMSKT] Using TDM-GCC in ${UMSKT_TDM_GCC_ROOT}")
+    else()
+        message(STATUS "[UMSKT] TDM-GCC not found, using the toolchain compiler")
+    endif()
     
     # Add size optimization flags for GCC
     set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os -s -fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -fno-stack-protector")
@@ -33,7 +41,6 @@ if (WIN32 AND NOT MSVC)
     set(CMAKE_EXE_LINKER_FLAGS_RELEASE "${CMAKE_EXE_LINKER_FLAGS_RELEASE} -Wl,--gc-sections -Wl,--strip-all")
     
     # Configure windres for resource compilation
-    set(CMAKE_RC_COMPILER "C:/TDM-GCC-64/bin/windres.exe")
     set(CMAKE_RC_COMPILER_INIT windres)
     enable_language(RC)
     set(CMAKE_RC_FLAGS "--use-temp-file -c65001")
@@ -59,6 +66,7 @@ OPTION(MUSL_STATIC "Enable fully static builds in a muslc environment (i.e. Alpi
 OPTION(DJGPP "Build the MS-DOS executable with DJGPP" OFF)
 OPTION(MSVC_MSDOS_STUB "Specify a custom MS-DOS stub for a 32-bit MSVC compilation" OFF)
 OPTION(WINDOWS_ARM "Enable compilation for Windows on ARM (requires appropriate toolchain)" OFF)
+OPTION(UMSKT_BUILD_TESTS "Build the libumskt known-vector tests (hosted builds only)" OFF)
 
 SET(UMSKT_LINK_LIBS ${UMSKT_LINK_LIBS})
 SET(UMSKT_LINK_DIRS ${UMSKT_LINK_DIRS})
@@ -145,10 +153,8 @@ add_custom_command(
     VERBATIM
 )
 
-set(UMSKT_SOURCES
-    src/cli.cpp
-    src/windows/json.cpp
-    ${UMSKT_KEYS_EMBED}
+# libumskt sources. The CLI and the unit tests both use this list.
+set(UMSKT_LIB_SOURCES
     src/crypto/cpu_features.cpp
     src/crypto/bn_kernels_scalar.cpp
     src/crypto/mini_bn.cpp
@@ -162,6 +168,13 @@ set(UMSKT_SOURCES
     src/libumskt/confid/confid.cpp
     src/libumskt/pidgen2/PIDGEN2.cpp
     src/libumskt/debugoutput.cpp
+)
+
+set(UMSKT_SOURCES
+    src/cli.cpp
+    src/windows/json.cpp
+    ${UMSKT_KEYS_EMBED}
+    ${UMSKT_LIB_SOURCES}
 )
 
 if (UMSKT_FREESTANDING)
@@ -315,7 +328,8 @@ if (UMSKT_FREESTANDING)
 
     get_filename_component(UMSKT_GCC_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
     find_program(UMSKT_OBJDUMP NAMES objdump HINTS "${UMSKT_GCC_BIN}")
-    if (UMSKT_OBJDUMP)
+    # The import-table check needs PowerShell, so run it on a Windows host only.
+    if (UMSKT_OBJDUMP AND CMAKE_HOST_WIN32)
         add_custom_command(TARGET umskt POST_BUILD
             COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${CMAKE_SOURCE_DIR}/tools/check-win-baseline.ps1" -Exe "$<TARGET_FILE:umskt>" -Objdump "${UMSKT_OBJDUMP}" -Arch "${UMSKT_WIN_ARCH}"
             COMMENT "Checking umskt for a kernel32-only import table"
@@ -351,4 +365,15 @@ else()
     endif()
 
     message(STATUS "[UMSKT] Hosted build using the bundled curve code")
+endif()
+
+# Known-vector tests. They need a hosted C library, so they are not
+# available for the freestanding Windows, DJGPP or Emscripten builds.
+if (UMSKT_BUILD_TESTS)
+    if (UMSKT_FREESTANDING OR DJGPP OR EMSCRIPTEN)
+        message(WARNING "[UMSKT] UMSKT_BUILD_TESTS is ignored for this target")
+    else()
+        enable_testing()
+        add_subdirectory(tests)
+    endif()
 endif()

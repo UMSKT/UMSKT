@@ -105,6 +105,13 @@ jobs:
         echo Test 3 - generating confid
         ./umskt -i 253286028742154311079061239762245184619981623171292574
 
+    - name: Run known-vector tests (Ubuntu)
+      if: ${{ !matrix.use_alpine }}
+      run: |
+        cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Release -DUMSKT_BUILD_TESTS=ON
+        cmake --build build-tests --parallel
+        ctest --test-dir build-tests --output-on-failure
+
     - name: Move files to correct directory
       run: |
           mkdir -p build/actions_upload

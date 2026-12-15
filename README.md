@@ -62,7 +62,7 @@ In light of the recent exponential interest in this project I've decided to put 
 * Windows NT 5.2 (Windows XP x64, Windows Server 2003) or later
 * Haswell or equivalent recommended
 #### Windows (ARM64)
-* Winodws 11 21H2 or later
+* Windows 11 21H2 or later
 #### macOS
 * Apple Silicon or x86_64 processor
 * macOS 26 Tahoe or later
@@ -76,7 +76,7 @@ In light of the recent exponential interest in this project I've decided to put 
 #### 1. Download the latest version of UMSKT
 
 * *(GitHub account required)*
-    * Download the latest experimental version using the Actions tab ([Windows](../../actions/workflows/windows.yml?query=branch%3Amaster+is%3Asuccess), [Linux](../../actions/workflows/linux.yml?query=branch%3Amaster+is%3Asuccess), [macOS](../../actions/workflows/macos.yml?query=branch%3Amaster+is%3Asuccess), [FreeBSD](../../actions/workflows/freebsd.yml?query=branch%3Amaster+is%3Asuccess), [DOS DJGPP](../../actions/workflows/dos-djgpp.yml?query=branch%3Amaster+is%3Asuccess))
+    * Download the latest experimental version using the Actions tab ([Windows x86/x64](../../actions/workflows/windows-x86-x64.yml?query=branch%3Amaster+is%3Asuccess), [Windows ARM](../../actions/workflows/windows-arm.yml?query=branch%3Amaster+is%3Asuccess), [Linux](../../actions/workflows/linux.yml?query=branch%3Amaster+is%3Asuccess), [macOS](../../actions/workflows/macos.yml?query=branch%3Amaster+is%3Asuccess), [FreeBSD](../../actions/workflows/freebsd.yml?query=branch%3Amaster+is%3Asuccess), [DOS DJGPP](../../actions/workflows/dos-djgpp.yml?query=branch%3Amaster+is%3Asuccess))
 
 
 * *(GitHub account \*not\* required)*
