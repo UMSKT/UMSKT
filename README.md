@@ -81,6 +81,7 @@ In light of the recent exponential interest in this project I've decided to put 
 
 * *(GitHub account \*not\* required)*
     * Download the latest release for your operating system and architecture from [the releases page](../../releases)
+    * Download the latest experimental version from [the nightly release](../../releases/tag/nightly). It is built each day from the newest commit.
 
 > [!IMPORTANT]
 > Before continuing, please ensure you have the `umskt` executable extracted and on UNIX-like systems, have execution permissions (`chmod +x umskt`).
@@ -138,7 +139,7 @@ The list of people who have helped to bring the XP generation to where it is now
 3. `cmake ..`
 4. `make`
 
-The Windows x86/x64 and MS-DOS programs are built with [clang-retro](https://clang-retro.github.io/). Refer to [doc/BUILDING.md](doc/BUILDING.md) for all targets.
+The Windows x86/x64 and MS-DOS programs are built with [clang-retro](https://clang-retro.github.io/). Refer to [doc/BUILDING.md](doc/BUILDING.md) for all targets, [doc/TESTING.md](doc/TESTING.md) for the unit tests and [doc/RELEASING.md](doc/RELEASING.md) for versions and releases.
 
 
 -----

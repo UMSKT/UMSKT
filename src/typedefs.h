@@ -30,7 +30,9 @@
 
 #ifdef DEBUG
 #include <assert.h>
-#else
+#elif !defined(assert)
+// No assert() unless DEBUG. A file that includes <assert.h> first (for example
+// a GoogleTest test) keeps the standard assert().
 #define assert(x) /* nothing */
 #endif
 

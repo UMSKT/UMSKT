@@ -60,6 +60,7 @@ The installation has these files:
 | File | Function |
 | --- | --- |
 | `include/umskt/umskt.h` | The C interface. |
+| `include/umskt/version.h` | The release version macros. `umskt.h` includes it. |
 | `lib/libumskt.a`, `lib/libumskt.so*`, `umskt.lib`, `umskt.dll` | The library. |
 | `lib/cmake/umskt/umsktConfig.cmake` | The CMake package. It gives the target `umskt::libumskt`. |
 | `lib/pkgconfig/umskt.pc` | The pkg-config file. |
@@ -120,6 +121,7 @@ All functions are in `include/umskt/umskt.h`. The header has a documentation com
 | Constant | Value | Meaning |
 | --- | --- | --- |
 | `UMSKT_API_VERSION` | 1 | Version of the C interface. |
+| `UMSKT_VERSION_MAJOR`, `UMSKT_VERSION_MINOR`, `UMSKT_VERSION_PATCH`, `UMSKT_VERSION_STRING` | For example 0, 5, 0 and `"0.5.0"` | Release version of the header, from `umskt/version.h`. Refer to [RELEASING.md](RELEASING.md). |
 | `UMSKT_PK_LENGTH` | 25 | Characters in a product key, without dashes. |
 | `UMSKT_PK_BUFFER_SIZE` | 26 | Size of a product key buffer, with the terminator. |
 | `UMSKT_CONFID_BUFFER_SIZE` | 49 | Size of a confirmation ID buffer, with the dashes and the terminator. |
@@ -133,6 +135,7 @@ All functions are in `include/umskt/umskt.h`. The header has a documentation com
 | Function | Operation |
 | --- | --- |
 | `UMSKT_GetApiVersion` | Gives the version of the C interface of the library. |
+| `UMSKT_GetVersionString` | Gives the release version of the library, for example `"0.5.0"`. Compare it with `UMSKT_VERSION_STRING` to find the release of the header. |
 | `PIDGEN3_Curve_new` | Loads the curve of one BINK from decimal strings, as in `keys.json`. Give NULL for `n` and `k` to validate keys only. Gives NULL if a value is not valid. |
 | `PIDGEN3_Curve_free` | Frees a curve. NULL is permitted. |
 | `PIDGEN3_Curve_canGenerate` | Gives 1 if the curve has the order and the private key. |

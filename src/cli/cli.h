@@ -10,6 +10,7 @@
 #define UMSKT_CLI_H
 
 #include "../libumskt/libumskt.h"
+#include <umskt/umskt.h>
 #include "../libumskt/pidgen2/PIDGEN2.h"
 #include "../libumskt/pidgen3/PIDGEN3.h"
 #include "../libumskt/pidgen3/BINK1998.h"
@@ -63,6 +64,7 @@ struct Options {
     int serialSet;
     int verbose;
     int help;
+    int version;
     int error;
     int list;
     int nonewlines;

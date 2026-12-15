@@ -16,6 +16,7 @@
 void show_help(char *argv[]) {
     outf("usage: %s \n", argv[0]);
     out_text("\t-h --help\tshow this message\n");
+    out_text("\t   --version\tshow the version of UMSKT\n");
     out_text("\t-v --verbose\tenable verbose output\n");
     out_text("\t-n --number\tnumber of keys to generate (defaults to 1)\n");
     out_text("\t-f --file\tspecify which keys file to load\n");

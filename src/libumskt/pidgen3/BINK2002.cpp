@@ -29,7 +29,19 @@
 
 #include "BINK2002.h"
 
-/* Unpacks a Windows Server 2003-like Product Key. */
+/**
+ * Split the raw bits of a BINK2002 (Windows Server 2003 type) product key into fields.
+ *
+ * Bit layout: upgrade [0], channel ID [1..10], hash [11..41],
+ * signature [42..103], AuthInfo [104..113].
+ *
+ * @param pRaw The raw key value, 2 quad-words, least significant first.
+ * @param pUpgrade Receives the upgrade bit.
+ * @param pChannelID Receives the 10-bit channel ID.
+ * @param pHash Receives the 31-bit hash.
+ * @param pSignature Receives the 62-bit signature.
+ * @param pAuthInfo Receives the 10-bit AuthInfo value.
+ */
 void PIDGEN3::BINK2002::Unpack(
         QWORD (&pRaw)[2],
          BOOL &pUpgrade,
@@ -59,7 +71,18 @@ void PIDGEN3::BINK2002::Unpack(
     pAuthInfo = NEXTSNBITS(pRaw[1], 10, 40);
 }
 
-/* Packs a Windows Server 2003-like Product Key. */
+/**
+ * Join the fields of a BINK2002 (Windows Server 2003 type) product key into raw bits.
+ *
+ * This is the opposite of Unpack.
+ *
+ * @param pRaw Receives the raw key value, 2 quad-words, least significant first.
+ * @param pUpgrade The upgrade bit.
+ * @param pChannelID The 10-bit channel ID.
+ * @param pHash The 31-bit hash.
+ * @param pSignature The 62-bit signature.
+ * @param pAuthInfo The 10-bit AuthInfo value.
+ */
 void PIDGEN3::BINK2002::Pack(
         QWORD (&pRaw)[2],
          BOOL pUpgrade,

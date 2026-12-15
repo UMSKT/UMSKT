@@ -26,6 +26,10 @@ int main(int argc, char *argv[]) {
         show_help(argv);
         return options.error ? 1 : 0;
     }
+    if (options.version) {
+        outf("UMSKT %s (C interface version %d)\n", UMSKT_GetVersionString(), UMSKT_GetApiVersion());
+        return 0;
+    }
     if (options.help) {
         show_help(argv);
         return 1;

@@ -29,6 +29,13 @@ on:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
 
 env:
   # clang-retro release to install. Change it to a numbered release to pin it.
@@ -54,13 +61,16 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-dos32.cmake
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-dos32.cmake \
+            -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
           cmake --build build --parallel
 
+      # GoogleTest cannot run on MS-DOS, so this step is a smoke check of the
+      # program. The unit tests run on the Linux, macOS and Windows ARM64 jobs.
       # The program has the DOS/32A extender as its stub, so the test needs
       # no DPMI host. Test 2 validates the key of test 1 to check the
       # signature arithmetic, and test 4 compares a known confirmation ID.
-      - name: Run tests in DOSBox
+      - name: Smoke check in DOSBox
         run: |
           mkdir -p dosbox_test
           cp build/umskt.exe dosbox_test/UMSKT.EXE

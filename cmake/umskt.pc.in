@@ -5,7 +5,7 @@ includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 
 Name: libumskt
 Description: Universal MS Key Toolkit library (C interface)
-Version: @UMSKT_API_VERSION_STRING@
+Version: @UMSKT_VERSION_STRING@
 Cflags: -I${includedir} @UMSKT_PC_CFLAGS@
 Libs: -L${libdir} -lumskt
 Libs.private: @UMSKT_PC_LIBS_PRIVATE@

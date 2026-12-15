@@ -29,6 +29,13 @@ on:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
 
 env:
   # clang-retro release to install. Change it to a numbered release to pin it.
@@ -54,7 +61,8 @@ jobs:
       - name: Configure UMSKT
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-win-${{ matrix.arch }}.cmake
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-win-${{ matrix.arch }}.cmake \
+            -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
 
       # The build runs cmake/check_win_baseline.cmake after the link: the
       # program must import only kernel32 functions of the baseline Windows.
@@ -81,7 +89,10 @@ jobs:
         with:
           name: UMSKT-Windows-${{ matrix.arch }}
 
-      - name: Run tests
+      # The freestanding build has no C++ standard library, so GoogleTest
+      # cannot run here. This step is a smoke check of the program. The unit
+      # tests run on the Linux, macOS and Windows ARM64 jobs.
+      - name: Smoke check of the program
         timeout-minutes: 2
         shell: pwsh
         run: |

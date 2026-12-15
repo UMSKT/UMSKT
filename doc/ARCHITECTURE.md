@@ -12,7 +12,7 @@ This document gives the source layout of UMSKT and the build targets.
 | `include/umskt/` | The public C header `umskt.h` of libumskt. Refer to [LIBRARY.md](LIBRARY.md). |
 | `src/windows/` | The freestanding Windows C runtime, the JSON parser and the resources. |
 | `cmake/` | CMake scripts. `embed_keys.cmake` puts `keys.json` into the program. `check_win_baseline.cmake` checks the Windows programs. `toolchains/` has the clang-retro toolchain files. Refer to [BUILDING.md](BUILDING.md). |
-| `tests/` | Known-vector tests. Refer to [TESTING.md](TESTING.md). |
+| `tests/` | GoogleTest unit tests. Refer to [TESTING.md](TESTING.md). |
 
 ### CLI files
 
@@ -67,11 +67,16 @@ Refer to [LIBRARY.md](LIBRARY.md) for the functions and for the procedure to lin
 | Target | Type | Contents |
 | --- | --- | --- |
 | `umskt_core` | CMake object library | All libumskt and crypto sources. The other targets use these objects. |
-| `umskt` | Program | The CLI, the JSON parser, the embedded `keys.json` and the `umskt_core` objects. |
+| `umskt_cli_core` | CMake object library | The CLI sources without `main.cpp`, the JSON parser and the embedded `keys.json`. The program and the CLI tests use these objects. |
+| `umskt` | Program | `src/cli/main.cpp`, the `umskt_cli_core` objects and the `umskt_core` objects. |
 | `libumskt` | Static or shared library (`libumskt.a`, `libumskt.so.1`, `umskt.lib`, `umskt.dll`) | The `umskt_core` objects and the C interface. Only if `UMSKT_BUILD_LIBRARY=ON`, on hosted targets. `BUILD_SHARED_LIBS` selects the type. |
-| `umskt_c_api_test` | Program | The C interface test. Only if `UMSKT_BUILD_TESTS=ON` and `UMSKT_BUILD_LIBRARY=ON`. |
-| `umskt_tests` | Program | The known-vector tests. Only if `UMSKT_BUILD_TESTS=ON`, on hosted targets. |
+| `umskt_tests` | Program | The libumskt unit tests (GoogleTest). Only if `UMSKT_BUILD_TESTS=ON`. |
+| `umskt_cli_tests` | Program | The CLI unit tests (GoogleTest). Only if `UMSKT_BUILD_TESTS=ON`. |
+| `umskt_c_api_tests` | Program | The C interface unit tests (GoogleTest). Only if `UMSKT_BUILD_TESTS=ON` and `UMSKT_BUILD_LIBRARY=ON`. |
+| `umskt_c_header_check` | CMake object library | Compiles `umskt.h` as C89 with `-pedantic -Werror`. Only with `umskt_c_api_tests`. |
 
-The compile options and definitions of the freestanding Windows build apply to `umskt` and `umskt_core`. If you add an option for the freestanding build, add it to the two targets. Use the `UMSKT_COMPILE_TARGETS` list in `CMakeLists.txt` for this.
+The compile options and definitions of the freestanding Windows build apply to `umskt`, `umskt_cli_core` and `umskt_core`. If you add an option for the freestanding build, add it to the three targets. Use the `UMSKT_COMPILE_TARGETS` list in `CMakeLists.txt` for this.
 
-The hosted targets are Linux, macOS, FreeBSD (clang-retro) and Windows with MSVC or clang-cl. The freestanding Windows build (clang-retro), the MS-DOS build (clang-retro) and the Emscripten build do not make `libumskt` or `umskt_tests`.
+The hosted targets are Linux, macOS, FreeBSD (clang-retro) and Windows with MSVC or clang-cl. The freestanding Windows build (clang-retro), the MS-DOS build (clang-retro) and the Emscripten build do not make `libumskt`. Only Linux, macOS and Windows (MSVC or clang-cl) make the unit tests, because GoogleTest needs a C++ standard library.
+
+CMake writes `umskt/version.h` into the build folder from `cmake/version.h.in`. Refer to [RELEASING.md](RELEASING.md).

@@ -36,22 +36,47 @@ struct jpoint {
     int infinity;
 };
 
+/**
+ * Multiply in the prime field of the group: r = a * b mod p.
+ *
+ * @return 1 on success, 0 on failure.
+ */
 static int field_mul(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     return BN_mod_mul(r, a, b, g->p, NULL);
 }
 
+/**
+ * Square in the prime field of the group: r = a^2 mod p.
+ *
+ * @return 1 on success, 0 on failure.
+ */
 static int field_sqr(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a) {
     return BN_mod_sqr(r, a, g->p, NULL);
 }
 
+/**
+ * Add in the prime field of the group: r = a + b mod p.
+ *
+ * @return 1 on success, 0 on failure.
+ */
 static int field_add(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     return BN_mod_add(r, a, b, g->p, NULL);
 }
 
+/**
+ * Subtract in the prime field of the group: r = a - b mod p.
+ *
+ * @return 1 on success, 0 on failure.
+ */
 static int field_sub(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     return BN_mod_sub(r, a, b, g->p, NULL);
 }
 
+/**
+ * Reduce a number into the prime field of the group: r = a mod p, with 0 <= r < p.
+ *
+ * @return 1 on success, 0 on failure.
+ */
 static int field_reduce(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a) {
     BIGNUM *zero = BN_new();
     int ok;
@@ -64,6 +89,11 @@ static int field_reduce(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a) {
     return ok;
 }
 
+/**
+ * Multiply by a small constant in the prime field of the group: r = a * w mod p.
+ *
+ * @return 1 on success, 0 on failure.
+ */
 static int field_mul_small(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a, BN_ULONG w) {
     BIGNUM *tmp = BN_dup(a);
     int ok = tmp && BN_mul_word(tmp, w) && field_reduce(g, r, tmp);
@@ -71,10 +101,20 @@ static int field_mul_small(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a, BN_ULO
     return ok;
 }
 
+/**
+ * Find the inverse in the prime field of the group: r = a^-1 mod p.
+ *
+ * @return 1 on success, 0 if a has no inverse.
+ */
 static int field_inv(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a) {
     return BN_mod_inverse(r, a, g->p);
 }
 
+/**
+ * Release the coordinates of a Jacobian point. The jpoint structure itself is not released.
+ *
+ * @param p The point. It can be NULL.
+ */
 static void jfree(struct jpoint *p) {
     if (!p) {
         return;
@@ -84,6 +124,12 @@ static void jfree(struct jpoint *p) {
     BN_free(p->Z);
 }
 
+/**
+ * Allocate the coordinates of a Jacobian point and set it to the point at infinity.
+ *
+ * @param p The point to initialize.
+ * @return 1 on success, 0 if memory allocation fails.
+ */
 static int jinit(struct jpoint *p) {
     p->X = BN_new();
     p->Y = BN_new();
@@ -96,6 +142,14 @@ static int jinit(struct jpoint *p) {
     return 1;
 }
 
+/**
+ * Convert an affine point to Jacobian coordinates (X, Y, 1).
+ *
+ * @param g The curve group.
+ * @param p Receives the Jacobian point.
+ * @param src The affine point.
+ * @return 1 on success, 0 on failure.
+ */
 static int jset_affine(const EC_GROUP *g, struct jpoint *p, const EC_POINT *src) {
     if (src->infinity) {
         p->infinity = 1;
@@ -105,6 +159,16 @@ static int jset_affine(const EC_GROUP *g, struct jpoint *p, const EC_POINT *src)
     return field_reduce(g, p->X, src->x) && field_reduce(g, p->Y, src->y) && BN_set_word(p->Z, 1);
 }
 
+/**
+ * Double a Jacobian point in place: p = 2 * p.
+ *
+ * The formula is for short Weierstrass curves with any a.
+ * If Y is 0, the result is the point at infinity.
+ *
+ * @param g The curve group.
+ * @param p The point to double.
+ * @return 1 on success, 0 on failure.
+ */
 static int jdouble(const EC_GROUP *g, struct jpoint *p) {
     BIGNUM *YY;
     BIGNUM *YYYY;
@@ -172,6 +236,16 @@ static int jdouble(const EC_GROUP *g, struct jpoint *p) {
     return ok;
 }
 
+/**
+ * Add an affine point to a Jacobian point in place: p = p + q.
+ *
+ * If p equals q, the function doubles p. If p equals -q, the result is the point at infinity.
+ *
+ * @param g The curve group.
+ * @param p The Jacobian point. It receives the sum.
+ * @param q The affine point to add.
+ * @return 1 on success, 0 on failure.
+ */
 static int jadd_mixed(const EC_GROUP *g, struct jpoint *p, const EC_POINT *q) {
     BIGNUM *Z2;
     BIGNUM *Z3;
@@ -262,6 +336,16 @@ static int jadd_mixed(const EC_GROUP *g, struct jpoint *p, const EC_POINT *q) {
     return ok;
 }
 
+/**
+ * Convert a Jacobian point to affine coordinates: x = X / Z^2, y = Y / Z^3.
+ *
+ * The function does one field inversion.
+ *
+ * @param g The curve group.
+ * @param out Receives the affine point.
+ * @param p The Jacobian point.
+ * @return 1 on success, 0 on failure.
+ */
 static int jto_affine(const EC_GROUP *g, EC_POINT *out, const struct jpoint *p) {
     BIGNUM *inv = BN_new();
     BIGNUM *z2 = BN_new();

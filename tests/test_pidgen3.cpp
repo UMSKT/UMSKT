@@ -11,7 +11,7 @@
  * The two known keys come from the unit tests on the neo-refactor branch.
  */
 
-#include "umskt_test.h"
+#include <gtest/gtest.h>
 #include "test_vectors.h"
 
 #include "libumskt/pidgen3/BINK1998.h"
@@ -57,44 +57,44 @@ static void copyKey(char (&dst)[PK_LENGTH + NULL_TERMINATOR], const char *src) {
 /**
  * Base24 decode and encode of a known key must give the same key.
  */
-UT_TEST(PIDGEN3_Base24RoundTrip) {
+TEST(PIDGEN3, Base24RoundTrip) {
     BYTE raw[16];
     char key[PK_LENGTH + NULL_TERMINATOR];
 
     PIDGEN3::unbase24(raw, kKey1998);
     PIDGEN3::base24(key, raw);
-    UT_EXPECT_STREQ(key, kKey1998);
+    EXPECT_STREQ(key, kKey1998);
 
     PIDGEN3::unbase24(raw, kKey2002);
     PIDGEN3::base24(key, raw);
-    UT_EXPECT_STREQ(key, kKey2002);
+    EXPECT_STREQ(key, kKey2002);
 }
 
 /**
  * Base24 decode must ignore dashes in the key.
  */
-UT_TEST(PIDGEN3_Base24IgnoresDashes) {
+TEST(PIDGEN3, Base24IgnoresDashes) {
     BYTE a[16], b[16];
     PIDGEN3::unbase24(a, "7KWK7-9W7H4-T64D6-DB8V7-BW7MW");
     PIDGEN3::unbase24(b, kKey1998);
-    UT_EXPECT(memcmp(a, b, sizeof(a)) == 0);
+    EXPECT_TRUE(memcmp(a, b, sizeof(a)) == 0);
 }
 
 /**
  * The public key of each test BINK must be on its curve.
  */
-UT_TEST(PIDGEN3_PublicKeysOnCurve) {
+TEST(PIDGEN3, PublicKeysOnCurve) {
     LoadedCurve c2e(kBink2E);
     LoadedCurve c54(kBink54);
-    UT_EXPECT(c2e.loaded && c54.loaded);
-    UT_EXPECT(c2e.curve.publicKey.isOnCurve() && c2e.curve.generator.isOnCurve());
-    UT_EXPECT(c54.curve.publicKey.isOnCurve() && c54.curve.generator.isOnCurve());
+    EXPECT_TRUE(c2e.loaded && c54.loaded);
+    EXPECT_TRUE(c2e.curve.publicKey.isOnCurve() && c2e.curve.generator.isOnCurve());
+    EXPECT_TRUE(c54.curve.publicKey.isOnCurve() && c54.curve.generator.isOnCurve());
 }
 
 /**
  * Pack followed by Unpack must give the same BINK1998 fields.
  */
-UT_TEST(BINK1998_PackUnpack) {
+TEST(BINK1998, PackUnpack) {
     QWORD raw[2] = {0, 0};
     BOOL upgrade = 0;
     DWORD serial = 0, hash = 0;
@@ -102,49 +102,49 @@ UT_TEST(BINK1998_PackUnpack) {
 
     PIDGEN3::BINK1998::Pack(raw, 1, 640123456u, 0x0ABCDEFu, 0x00ABCDEF01234567ULL);
     PIDGEN3::BINK1998::Unpack(raw, upgrade, serial, hash, sig);
-    UT_EXPECT(upgrade == 1);
-    UT_EXPECT(serial == 640123456u);
-    UT_EXPECT(hash == 0x0ABCDEFu);
-    UT_EXPECT(sig == 0x00ABCDEF01234567ULL);
+    EXPECT_TRUE(upgrade == 1);
+    EXPECT_TRUE(serial == 640123456u);
+    EXPECT_TRUE(hash == 0x0ABCDEFu);
+    EXPECT_TRUE(sig == 0x00ABCDEF01234567ULL);
 }
 
 /**
  * The known BINK1998 key must be valid for BINK 2E.
  */
-UT_TEST(BINK1998_ValidateKnownKey) {
+TEST(BINK1998, ValidateKnownKey) {
     LoadedCurve c(kBink2E);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, kKey1998);
-    UT_EXPECT(PIDGEN3::BINK1998::Verify(c.curve, key));
+    EXPECT_TRUE(PIDGEN3::BINK1998::Verify(c.curve, key));
 }
 
 /**
  * A changed BINK1998 key and the BINK2002 test key must not be valid for BINK 2E.
  */
-UT_TEST(BINK1998_RejectInvalidKey) {
+TEST(BINK1998, RejectInvalidKey) {
     LoadedCurve c(kBink2E);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, "7KWK79W7H4T64D6DB8V7BW7MB");
-    UT_EXPECT(!PIDGEN3::BINK1998::Verify(c.curve, key));
+    EXPECT_TRUE(!PIDGEN3::BINK1998::Verify(c.curve, key));
     copyKey(key, kKey2002);
-    UT_EXPECT(!PIDGEN3::BINK1998::Verify(c.curve, key));
+    EXPECT_TRUE(!PIDGEN3::BINK1998::Verify(c.curve, key));
 }
 
 /**
  * Each generated BINK1998 key must be valid and must hold the requested
  * serial and upgrade flag.
  */
-UT_TEST(BINK1998_GenerateRoundTrip) {
+TEST(BINK1998, GenerateRoundTrip) {
     LoadedCurve c(kBink2E);
 
-    UT_EXPECT(c.loaded);
+    EXPECT_TRUE(c.loaded);
     for (int i = 0; i < kRoundTrips; i++) {
         char key[PK_LENGTH + NULL_TERMINATOR];
         DWORD wantSerial = 640000000u + (DWORD)(i * 37311);
         BOOL wantUpgrade = (i & 1);
         memset(key, 0, sizeof(key));
-        UT_EXPECT(PIDGEN3::BINK1998::Generate(c.curve, wantSerial, wantUpgrade, key));
-        UT_EXPECT(PIDGEN3::BINK1998::Verify(c.curve, key));
+        EXPECT_TRUE(PIDGEN3::BINK1998::Generate(c.curve, wantSerial, wantUpgrade, key));
+        EXPECT_TRUE(PIDGEN3::BINK1998::Verify(c.curve, key));
 
         QWORD raw[2] = {0, 0};
         BOOL upgrade = 0;
@@ -152,15 +152,15 @@ UT_TEST(BINK1998_GenerateRoundTrip) {
         QWORD sig = 0;
         PIDGEN3::unbase24((BYTE *)raw, key);
         PIDGEN3::BINK1998::Unpack(raw, upgrade, serial, hash, sig);
-        UT_EXPECT(serial == wantSerial);
-        UT_EXPECT(upgrade == wantUpgrade);
+        EXPECT_TRUE(serial == wantSerial);
+        EXPECT_TRUE(upgrade == wantUpgrade);
     }
 }
 
 /**
  * Pack followed by Unpack must give the same BINK2002 fields.
  */
-UT_TEST(BINK2002_PackUnpack) {
+TEST(BINK2002, PackUnpack) {
     QWORD raw[2] = {0, 0};
     BOOL upgrade = 0;
     DWORD channel = 0, hash = 0, auth = 0;
@@ -168,33 +168,33 @@ UT_TEST(BINK2002_PackUnpack) {
 
     PIDGEN3::BINK2002::Pack(raw, 1, 640, 0x12345678u & 0x7FFFFFFFu, 0x1234567890ABCULL, 0x2AB);
     PIDGEN3::BINK2002::Unpack(raw, upgrade, channel, hash, sig, auth);
-    UT_EXPECT(upgrade == 1);
-    UT_EXPECT(channel == 640);
-    UT_EXPECT(hash == (0x12345678u & 0x7FFFFFFFu));
-    UT_EXPECT(sig == 0x1234567890ABCULL);
-    UT_EXPECT(auth == 0x2AB);
+    EXPECT_TRUE(upgrade == 1);
+    EXPECT_TRUE(channel == 640);
+    EXPECT_TRUE(hash == (0x12345678u & 0x7FFFFFFFu));
+    EXPECT_TRUE(sig == 0x1234567890ABCULL);
+    EXPECT_TRUE(auth == 0x2AB);
 }
 
 /**
  * The known BINK2002 key must be valid for BINK 54.
  */
-UT_TEST(BINK2002_ValidateKnownKey) {
+TEST(BINK2002, ValidateKnownKey) {
     LoadedCurve c(kBink54);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, kKey2002);
-    UT_EXPECT(PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
+    EXPECT_TRUE(PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
 }
 
 /**
  * A changed BINK2002 key and the BINK1998 test key must not be valid for BINK 54.
  */
-UT_TEST(BINK2002_RejectInvalidKey) {
+TEST(BINK2002, RejectInvalidKey) {
     LoadedCurve c(kBink54);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, "QX7C76668GRHTTC9XXD64QKV7");
-    UT_EXPECT(!PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
+    EXPECT_TRUE(!PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
     copyKey(key, kKey1998);
-    UT_EXPECT(!PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
+    EXPECT_TRUE(!PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
 }
 
 /**
@@ -202,9 +202,9 @@ UT_TEST(BINK2002_RejectInvalidKey) {
  * channel ID, authentication data and upgrade flag, and must have a serial
  * in the requested range.
  */
-UT_TEST(BINK2002_GenerateRoundTrip) {
+TEST(BINK2002, GenerateRoundTrip) {
     LoadedCurve c(kBink54);
-    UT_EXPECT(c.loaded);
+    EXPECT_TRUE(c.loaded);
     const DWORD serMin = 500000, serMax = 999999;
     for (int i = 0; i < kRoundTrips; i++) {
         char key[PK_LENGTH + NULL_TERMINATOR];
@@ -212,12 +212,12 @@ UT_TEST(BINK2002_GenerateRoundTrip) {
         DWORD wantAuth = (DWORD)(i * 61) & 0x3FF;
         BOOL wantUpgrade = (i & 1);
         memset(key, 0, sizeof(key));
-        UT_EXPECT(PIDGEN3::BINK2002::Generate(c.curve, wantChannel, wantAuth, wantUpgrade,
+        EXPECT_TRUE(PIDGEN3::BINK2002::Generate(c.curve, wantChannel, wantAuth, wantUpgrade,
                                               serMin, serMax, key));
 
         DWORD serial = 0xFFFFFFFFu;
-        UT_EXPECT(PIDGEN3::BINK2002::Verify(c.curve, &serial, key));
-        UT_EXPECT(serial >= serMin && serial <= serMax);
+        EXPECT_TRUE(PIDGEN3::BINK2002::Verify(c.curve, &serial, key));
+        EXPECT_TRUE(serial >= serMin && serial <= serMax);
 
         QWORD raw[2] = {0, 0};
         BOOL upgrade = 0;
@@ -225,8 +225,8 @@ UT_TEST(BINK2002_GenerateRoundTrip) {
         QWORD sig = 0;
         PIDGEN3::unbase24((BYTE *)raw, key);
         PIDGEN3::BINK2002::Unpack(raw, upgrade, channel, hash, sig, auth);
-        UT_EXPECT(channel == wantChannel);
-        UT_EXPECT(auth == wantAuth);
-        UT_EXPECT(upgrade == wantUpgrade);
+        EXPECT_TRUE(channel == wantChannel);
+        EXPECT_TRUE(auth == wantAuth);
+        EXPECT_TRUE(upgrade == wantUpgrade);
     }
 }

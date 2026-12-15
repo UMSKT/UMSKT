@@ -12,6 +12,11 @@ struct JsonCursor {
     const char *end;
 };
 
+/**
+ * Move the cursor past spaces, tabs, carriage returns and line feeds.
+ *
+ * @param j The cursor.
+ */
 static void skip_ws(JsonCursor *j) {
     while (j->p < j->end) {
         char ch = *j->p;
@@ -22,6 +27,14 @@ static void skip_ws(JsonCursor *j) {
     }
 }
 
+/**
+ * Move the cursor past a JSON string, with its quotes.
+ *
+ * The cursor must be at the opening quote. Escaped characters are skipped.
+ *
+ * @param j The cursor.
+ * @return 1 on success, 0 if the string has no closing quote.
+ */
 static int skip_string(JsonCursor *j) {
     if (j->p >= j->end || *j->p != '"') {
         return 0;
@@ -42,6 +55,14 @@ static int skip_string(JsonCursor *j) {
     return 0;
 }
 
+/**
+ * Move the cursor past one JSON value: a string, an object, an array or a literal.
+ *
+ * For objects and arrays the function counts nesting depth and skips strings.
+ *
+ * @param j The cursor.
+ * @return 1 on success, 0 if the value is not complete.
+ */
 static int skip_value(JsonCursor *j) {
     skip_ws(j);
     if (j->p >= j->end) {
@@ -85,6 +106,14 @@ static int skip_value(JsonCursor *j) {
     return 1;
 }
 
+/**
+ * Read an object key and move the cursor past its closing quote.
+ *
+ * @param j The cursor.
+ * @param key Receives a pointer to the key bytes (not NUL-terminated).
+ * @param key_length Receives the key length in bytes.
+ * @return 1 on success, 0 if no key is found or the key has an escape character.
+ */
 static int parse_key(JsonCursor *j, const char **key, int *key_length) {
     const char *start;
     skip_ws(j);
@@ -108,6 +137,14 @@ static int parse_key(JsonCursor *j, const char **key, int *key_length) {
     return 1;
 }
 
+/**
+ * Compare a key span with a NUL-terminated string.
+ *
+ * @param key The key bytes.
+ * @param key_length The key length in bytes.
+ * @param wanted The string to compare with.
+ * @return 1 if they are equal, 0 if they are not.
+ */
 static int key_eq(const char *key, int key_length, const char *wanted) {
     int i = 0;
     while (wanted[i] && i < key_length) {
@@ -181,6 +218,19 @@ int json_unquote(const JsonSpan *value, const char **text, int *length) {
     return 1;
 }
 
+/**
+ * Get the next child of a JSON object or array. This is the shared code of
+ * json_object_next and json_array_next.
+ *
+ * @param text The object or array text.
+ * @param length The length of the text in bytes.
+ * @param cursor The position. 0 means the start. The function updates it.
+ * @param array 1 for an array, 0 for an object.
+ * @param key Receives the key (objects only).
+ * @param key_length Receives the key length (objects only).
+ * @param value Receives the span of the value text.
+ * @return 1 if a child is returned, 0 at the end or if the text is not valid.
+ */
 static int next_member(const char *text, int length, int *cursor, int array, const char **key, int *key_length, JsonSpan *value) {
     JsonCursor j;
     const char *open;

@@ -16,7 +16,7 @@
  *  - The other keys are made by hand from the rules in PIDGEN2.h.
  */
 
-#include "umskt_test.h"
+#include <gtest/gtest.h>
 
 #include "libumskt/pidgen2/PIDGEN2.h"
 
@@ -27,7 +27,7 @@
  * @param want Expected result type.
  */
 static void checkValidate(const char *key, PIDGEN2::KeyType want) {
-    UT_EXPECT(PIDGEN2::Validate(key, NULL) == want);
+    EXPECT_TRUE(PIDGEN2::Validate(key, NULL) == want);
 }
 
 /**
@@ -40,10 +40,10 @@ static void checkGenerate(const PIDGEN2::KeyInfo &info, const char *want) {
     char key[PIDGEN2::KEY_BUFFER_SIZE];
     bool ok = PIDGEN2::Generate(info, key);
     if (want) {
-        UT_EXPECT(ok);
-        UT_EXPECT_STREQ(key, want);
+        EXPECT_TRUE(ok);
+        EXPECT_STREQ(key, want);
     } else {
-        UT_EXPECT(!ok);
+        EXPECT_TRUE(!ok);
     }
 }
 
@@ -51,41 +51,41 @@ static void checkGenerate(const PIDGEN2::KeyInfo &info, const char *want) {
  * Mod 7 check digit: the digit sum with the check digit is a multiple of 7,
  * and the check digit is 1 to 7.
  */
-UT_TEST(PIDGEN2_Mod7) {
-    UT_EXPECT(PIDGEN2::Mod7CheckDigit(111111) == 1);
-    UT_EXPECT(PIDGEN2::Mod7CheckDigit(0) == 7);
-    UT_EXPECT(PIDGEN2::Mod7CheckDigit(5) == 2);
-    UT_EXPECT(PIDGEN2::isValidMod7(1111111));
-    UT_EXPECT(PIDGEN2::isValidMod7(7));
-    UT_EXPECT(!PIDGEN2::isValidMod7(0));        // sum 0, but the last digit is 0
-    UT_EXPECT(!PIDGEN2::isValidMod7(1111118));  // last digit 8
-    UT_EXPECT(!PIDGEN2::isValidMod7(1111112));  // sum 8
+TEST(PIDGEN2, Mod7) {
+    EXPECT_TRUE(PIDGEN2::Mod7CheckDigit(111111) == 1);
+    EXPECT_TRUE(PIDGEN2::Mod7CheckDigit(0) == 7);
+    EXPECT_TRUE(PIDGEN2::Mod7CheckDigit(5) == 2);
+    EXPECT_TRUE(PIDGEN2::isValidMod7(1111111));
+    EXPECT_TRUE(PIDGEN2::isValidMod7(7));
+    EXPECT_TRUE(!PIDGEN2::isValidMod7(0));        // sum 0, but the last digit is 0
+    EXPECT_TRUE(!PIDGEN2::isValidMod7(1111118));  // last digit 8
+    EXPECT_TRUE(!PIDGEN2::isValidMod7(1111112));  // sum 8
     for (DWORD body = 0; body < 1000000; body += 997) {
-        UT_EXPECT(PIDGEN2::isValidMod7(body * 10 + PIDGEN2::Mod7CheckDigit(body)));
+        EXPECT_TRUE(PIDGEN2::isValidMod7(body * 10 + PIDGEN2::Mod7CheckDigit(body)));
     }
 }
 
 /**
  * Site IDs: 333, 444, 555, 666, 777, 888 and 999 are not permitted.
  */
-UT_TEST(PIDGEN2_Site) {
-    UT_EXPECT(PIDGEN2::isValidSite(0));
-    UT_EXPECT(PIDGEN2::isValidSite(111));
-    UT_EXPECT(PIDGEN2::isValidSite(222));
-    UT_EXPECT(PIDGEN2::isValidSite(640));
-    UT_EXPECT(PIDGEN2::isValidSite(998));
-    UT_EXPECT(!PIDGEN2::isValidSite(333));
-    UT_EXPECT(!PIDGEN2::isValidSite(888));
-    UT_EXPECT(!PIDGEN2::isValidSite(999));
-    UT_EXPECT(!PIDGEN2::isValidSite(1000));
-    UT_EXPECT(PIDGEN2::OfficeSiteCheckDigit(95) == 6);
-    UT_EXPECT(PIDGEN2::OfficeSiteCheckDigit(129) == 0);
+TEST(PIDGEN2, Site) {
+    EXPECT_TRUE(PIDGEN2::isValidSite(0));
+    EXPECT_TRUE(PIDGEN2::isValidSite(111));
+    EXPECT_TRUE(PIDGEN2::isValidSite(222));
+    EXPECT_TRUE(PIDGEN2::isValidSite(640));
+    EXPECT_TRUE(PIDGEN2::isValidSite(998));
+    EXPECT_TRUE(!PIDGEN2::isValidSite(333));
+    EXPECT_TRUE(!PIDGEN2::isValidSite(888));
+    EXPECT_TRUE(!PIDGEN2::isValidSite(999));
+    EXPECT_TRUE(!PIDGEN2::isValidSite(1000));
+    EXPECT_TRUE(PIDGEN2::OfficeSiteCheckDigit(95) == 6);
+    EXPECT_TRUE(PIDGEN2::OfficeSiteCheckDigit(129) == 0);
 }
 
 /**
  * Retail keys: known valid keys and each rule that makes a key not valid.
  */
-UT_TEST(PIDGEN2_Retail) {
+TEST(PIDGEN2, Retail) {
     checkValidate("111-1111111", PIDGEN2::KEY_RETAIL);
     checkValidate("095-1111111", PIDGEN2::KEY_RETAIL);
     checkValidate("0951111111", PIDGEN2::KEY_RETAIL);
@@ -100,14 +100,14 @@ UT_TEST(PIDGEN2_Retail) {
     checkValidate("111-OEM-1111111", PIDGEN2::KEY_INVALID);
 
     PIDGEN2::KeyInfo info;
-    UT_EXPECT(PIDGEN2::Validate("640-1234567", &info) == PIDGEN2::KEY_RETAIL);
-    UT_EXPECT(info.site == 640 && info.serial == 123456);
+    EXPECT_TRUE(PIDGEN2::Validate("640-1234567", &info) == PIDGEN2::KEY_RETAIL);
+    EXPECT_TRUE(info.site == 640 && info.serial == 123456);
 }
 
 /**
  * Office 97 keys: the fourth digit is the third digit plus 1.
  */
-UT_TEST(PIDGEN2_Office) {
+TEST(PIDGEN2, Office) {
     checkValidate("0956-1111111", PIDGEN2::KEY_OFFICE);
     checkValidate("1290-1111111", PIDGEN2::KEY_OFFICE);
     checkValidate("0957-1111111", PIDGEN2::KEY_INVALID);  // site check digit
@@ -118,7 +118,7 @@ UT_TEST(PIDGEN2_Office) {
 /**
  * OEM keys: day, year, the leading zero and the mod 7 check of the OEM group.
  */
-UT_TEST(PIDGEN2_OEM) {
+TEST(PIDGEN2, OEM) {
     checkValidate("06099-OEM-0009516-11111", PIDGEN2::KEY_OEM);
     checkValidate("06099oem000951611111", PIDGEN2::KEY_OEM);
     checkValidate("06099000951611111", PIDGEN2::KEY_OEM);
@@ -133,14 +133,14 @@ UT_TEST(PIDGEN2_OEM) {
     checkValidate("100-OEM-950000007-00000", PIDGEN2::KEY_INVALID);  // "OEM" at a wrong position
 
     PIDGEN2::KeyInfo info;
-    UT_EXPECT(PIDGEN2::Validate("06099-OEM-0009516-11111", &info) == PIDGEN2::KEY_OEM);
-    UT_EXPECT(info.day == 60 && info.year == 99 && info.serial == 951 && info.oemTail == 11111);
+    EXPECT_TRUE(PIDGEN2::Validate("06099-OEM-0009516-11111", &info) == PIDGEN2::KEY_OEM);
+    EXPECT_TRUE(info.day == 60 && info.year == 99 && info.serial == 951 && info.oemTail == 11111);
 }
 
 /**
  * Generate: known fields give the known keys, and fields out of range fail.
  */
-UT_TEST(PIDGEN2_Generate) {
+TEST(PIDGEN2, Generate) {
     PIDGEN2::KeyInfo retail = {PIDGEN2::KEY_RETAIL, 95, 111111, 0, 0, 0};
     PIDGEN2::KeyInfo office = {PIDGEN2::KEY_OFFICE, 95, 111111, 0, 0, 0};
     PIDGEN2::KeyInfo oem = {PIDGEN2::KEY_OEM, 0, 951, 60, 99, 11111};
@@ -170,7 +170,7 @@ UT_TEST(PIDGEN2_Generate) {
 /**
  * Generate then validate: every generated key is valid and gives back its fields.
  */
-UT_TEST(PIDGEN2_GenerateThenValidate) {
+TEST(PIDGEN2, GenerateThenValidate) {
     char key[PIDGEN2::KEY_BUFFER_SIZE];
     for (DWORD n = 0; n < 2000; n++) {
         PIDGEN2::KeyInfo in = {PIDGEN2::KEY_RETAIL, (n * 7) % 999, (n * 7919) % 1000000, 0, 0, 0};
@@ -179,16 +179,16 @@ UT_TEST(PIDGEN2_GenerateThenValidate) {
             continue;
         }
         in.type = (n & 1) ? PIDGEN2::KEY_OFFICE : PIDGEN2::KEY_RETAIL;
-        UT_EXPECT(PIDGEN2::Generate(in, key));
-        UT_EXPECT(PIDGEN2::Validate(key, &out) == in.type);
-        UT_EXPECT(out.site == in.site && out.serial == in.serial);
+        EXPECT_TRUE(PIDGEN2::Generate(in, key));
+        EXPECT_TRUE(PIDGEN2::Validate(key, &out) == in.type);
+        EXPECT_TRUE(out.site == in.site && out.serial == in.serial);
     }
     for (DWORD n = 0; n < 2000; n++) {
         PIDGEN2::KeyInfo in = {PIDGEN2::KEY_OEM, 0, (n * 7919) % 100000, 1 + n % 366, PIDGEN2::OEMYearAt(n),
                                (n * 31) % 100000};
         PIDGEN2::KeyInfo out;
-        UT_EXPECT(PIDGEN2::Generate(in, key));
-        UT_EXPECT(PIDGEN2::Validate(key, &out) == PIDGEN2::KEY_OEM);
-        UT_EXPECT(out.day == in.day && out.year == in.year && out.serial == in.serial && out.oemTail == in.oemTail);
+        EXPECT_TRUE(PIDGEN2::Generate(in, key));
+        EXPECT_TRUE(PIDGEN2::Validate(key, &out) == PIDGEN2::KEY_OEM);
+        EXPECT_TRUE(out.day == in.day && out.year == in.year && out.serial == in.serial && out.oemTail == in.oemTail);
     }
 }

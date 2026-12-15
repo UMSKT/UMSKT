@@ -13,6 +13,20 @@
 #define BN_KERNEL_PASTE(a, b) BN_KERNEL_PASTE2(a, b)
 #define BN_KERNEL_FN(name) BN_KERNEL_PASTE(name, BN_KERNEL_SUFFIX)
 
+/**
+ * Multiply two numbers in Montgomery form: r = a * b * R^-1 mod n.
+ *
+ * R is 2^(32 * nw). The result is less than n.
+ * The compiler builds this function one time for each BN_KERNEL_SUFFIX
+ * (scalar, sse2 and avx2). Only the code generation is different.
+ *
+ * @param r Receives nw limbs of the result. r can be a or b.
+ * @param a The first factor, nw limbs, less than n.
+ * @param b The second factor, nw limbs, less than n.
+ * @param n The odd modulus, nw limbs.
+ * @param n0 The value -n^-1 mod 2^32.
+ * @param nw The number of 32-bit limbs. It must be 32 or less.
+ */
 void BN_KERNEL_FN(umskt_mont_mul)(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw) {
     uint32_t tmp[34];
     int i;
@@ -73,6 +87,19 @@ void BN_KERNEL_FN(umskt_mont_mul)(uint32_t *r, const uint32_t *a, const uint32_t
     }
 }
 
+/**
+ * Multiply two unsigned numbers: r = a * b.
+ *
+ * The compiler builds this function one time for each BN_KERNEL_SUFFIX
+ * (scalar, sse2 and avx2).
+ *
+ * @param r Receives the product. It must have space for an + bn + 1 limbs,
+ *          and it must not overlap a or b.
+ * @param a The first factor, an limbs, least significant limb first.
+ * @param an The number of limbs in a.
+ * @param b The second factor, bn limbs, least significant limb first.
+ * @param bn The number of limbs in b.
+ */
 void BN_KERNEL_FN(umskt_bn_mul_limbs)(uint32_t *r, const uint32_t *a, int an, const uint32_t *b, int bn) {
     int i;
     int j;

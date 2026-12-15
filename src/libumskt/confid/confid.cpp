@@ -792,6 +792,16 @@ void ConfirmationID::Unmix(unsigned char* buffer, size_t bufSize, const unsigned
 	}
 }
 
+/**
+ * Read a decimal number from a part of a string.
+ *
+ * The function stops at the first character that is not a digit.
+ *
+ * @param text The string. NULL gives 0.
+ * @param offset The index of the first digit.
+ * @param count The maximum number of digits.
+ * @return The value, or 0 if the string is shorter than offset.
+ */
 static int dec_at(const char *text, int offset, int count) {
 	int value = 0;
 	int index;
@@ -813,6 +823,14 @@ static int dec_at(const char *text, int offset, int count) {
 	return value;
 }
 
+/**
+ * Copy a part of a string and change lowercase letters to uppercase.
+ *
+ * @param dst Receives up to count characters and a NUL. It must have count + 1 bytes.
+ * @param text The source string. NULL gives an empty string.
+ * @param offset The index of the first character.
+ * @param count The maximum number of characters.
+ */
 static void take_upper(char *dst, const char *text, int offset, int count) {
 	int index = 0;
 	int seen = 0;

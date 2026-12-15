@@ -29,7 +29,17 @@
 
 #include "BINK1998.h"
 
-/* Unpacks a Windows XP-like Product Key. */
+/**
+ * Split the raw bits of a BINK1998 (Windows XP type) product key into fields.
+ *
+ * Bit layout: upgrade [0], serial [1..30], hash [31..58], signature [59..].
+ *
+ * @param pRaw The raw key value, 2 quad-words, least significant first.
+ * @param pUpgrade Receives the upgrade bit.
+ * @param pSerial Receives the 30-bit serial.
+ * @param pHash Receives the 28-bit hash.
+ * @param pSignature Receives the signature.
+ */
 void PIDGEN3::BINK1998::Unpack(
         QWORD (&pRaw)[2],
          BOOL &pUpgrade,
@@ -53,7 +63,17 @@ void PIDGEN3::BINK1998::Unpack(
     pSignature = FIRSTNBITS(pRaw[1], 51) << 5 | NEXTSNBITS(pRaw[0], 5, 59);
 }
 
-/* Packs a Windows XP-like Product Key. */
+/**
+ * Join the fields of a BINK1998 (Windows XP type) product key into raw bits.
+ *
+ * This is the opposite of Unpack.
+ *
+ * @param pRaw Receives the raw key value, 2 quad-words, least significant first.
+ * @param pUpgrade The upgrade bit.
+ * @param pSerial The 30-bit serial.
+ * @param pHash The 28-bit hash.
+ * @param pSignature The signature.
+ */
 void PIDGEN3::BINK1998::Pack(
         QWORD (&pRaw)[2],
          BOOL pUpgrade,

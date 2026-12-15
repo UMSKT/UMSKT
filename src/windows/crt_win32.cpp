@@ -22,6 +22,14 @@ typedef void (*umskt_ctor)(void);
 extern "C" umskt_ctor __init_array_start[] __attribute__((weak));
 extern "C" umskt_ctor __init_array_end[] __attribute__((weak));
 
+/**
+ * Fill memory with a byte value.
+ *
+ * @param dst The memory to fill.
+ * @param value The byte value. Only the low 8 bits are used.
+ * @param count The number of bytes.
+ * @return dst.
+ */
 extern "C" void *memset(void *dst, int value, size_t count) {
     unsigned char *bytes = (unsigned char *)dst;
     unsigned char fill = (unsigned char)value;
@@ -31,6 +39,14 @@ extern "C" void *memset(void *dst, int value, size_t count) {
     return dst;
 }
 
+/**
+ * Copy memory. The areas must not overlap.
+ *
+ * @param dst The destination.
+ * @param src The source.
+ * @param count The number of bytes.
+ * @return dst.
+ */
 extern "C" void *memcpy(void *dst, const void *src, size_t count) {
     unsigned char *out = (unsigned char *)dst;
     const unsigned char *in = (const unsigned char *)src;
@@ -40,6 +56,14 @@ extern "C" void *memcpy(void *dst, const void *src, size_t count) {
     return dst;
 }
 
+/**
+ * Copy memory. The areas can overlap.
+ *
+ * @param dst The destination.
+ * @param src The source.
+ * @param count The number of bytes.
+ * @return dst.
+ */
 extern "C" void *memmove(void *dst, const void *src, size_t count) {
     unsigned char *out = (unsigned char *)dst;
     const unsigned char *in = (const unsigned char *)src;
@@ -61,6 +85,11 @@ extern "C" void *memmove(void *dst, const void *src, size_t count) {
     return dst;
 }
 
+/**
+ * Compare two memory areas byte by byte, as unsigned values.
+ *
+ * @return Less than 0, 0, or more than 0 if left is less than, equal to, or more than right.
+ */
 extern "C" int memcmp(const void *left, const void *right, size_t count) {
     const unsigned char *a = (const unsigned char *)left;
     const unsigned char *b = (const unsigned char *)right;
@@ -74,6 +103,12 @@ extern "C" int memcmp(const void *left, const void *right, size_t count) {
     return 0;
 }
 
+/**
+ * Get the length of a NUL-terminated string.
+ *
+ * @param text The string. NULL gives 0.
+ * @return The number of characters before the NUL.
+ */
 extern "C" size_t strlen(const char *text) {
     size_t n = 0;
     if (!text) {
@@ -85,6 +120,13 @@ extern "C" size_t strlen(const char *text) {
     return n;
 }
 
+/**
+ * Compare two NUL-terminated strings, as unsigned characters.
+ *
+ * NULL is less than any string, and two NULL pointers are equal.
+ *
+ * @return Less than 0, 0, or more than 0.
+ */
 extern "C" int strcmp(const char *a, const char *b) {
     if (!a || !b) {
         return a == b ? 0 : (a ? 1 : -1);
@@ -96,6 +138,11 @@ extern "C" int strcmp(const char *a, const char *b) {
     return (unsigned char)*a - (unsigned char)*b;
 }
 
+/**
+ * Compare not more than n characters of two strings, as unsigned characters.
+ *
+ * @return Less than 0, 0, or more than 0.
+ */
 extern "C" int strncmp(const char *a, const char *b, size_t n) {
     while (n && *a && *a == *b) {
         a++;
@@ -108,6 +155,13 @@ extern "C" int strncmp(const char *a, const char *b, size_t n) {
     return (unsigned char)*a - (unsigned char)*b;
 }
 
+/**
+ * Copy a NUL-terminated string, with the NUL.
+ *
+ * @param dst The destination. It must be large enough.
+ * @param src The source string.
+ * @return dst.
+ */
 extern "C" char *strcpy(char *dst, const char *src) {
     char *out = dst;
     while ((*dst++ = *src++)) {
@@ -115,6 +169,16 @@ extern "C" char *strcpy(char *dst, const char *src) {
     return out;
 }
 
+/**
+ * Copy not more than n characters of a string and fill the rest of dst with NUL.
+ *
+ * If src has n or more characters, dst is not NUL-terminated.
+ *
+ * @param dst The destination, n bytes.
+ * @param src The source string.
+ * @param n The size of dst.
+ * @return dst.
+ */
 extern "C" char *strncpy(char *dst, const char *src, size_t n) {
     size_t i = 0;
     for (; i < n && src[i]; i++) {
@@ -151,6 +215,12 @@ const char *__cdecl strchr(const char *text, int ch) {
     return NULL;
 }
 
+/**
+ * Allocate memory from the process heap (HeapAlloc).
+ *
+ * @param size The number of bytes. 0 is changed to 1.
+ * @return The memory, or NULL if allocation fails.
+ */
 extern "C" void *malloc(size_t size) {
     if (size == 0) {
         size = 1;
@@ -158,6 +228,13 @@ extern "C" void *malloc(size_t size) {
     return HeapAlloc(GetProcessHeap(), 0, size);
 }
 
+/**
+ * Allocate memory from the process heap and set it to 0.
+ *
+ * @param count The number of elements.
+ * @param size The size of one element.
+ * @return The memory, or NULL if allocation fails or count * size overflows.
+ */
 extern "C" void *calloc(size_t count, size_t size) {
     size_t bytes = count * size;
     if (count != 0 && bytes / count != size) {
@@ -169,12 +246,24 @@ extern "C" void *calloc(size_t count, size_t size) {
     return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, bytes);
 }
 
+/**
+ * Release memory that malloc, calloc or realloc allocated.
+ *
+ * @param block The memory. NULL is ignored.
+ */
 extern "C" void free(void *block) {
     if (block) {
         HeapFree(GetProcessHeap(), 0, block);
     }
 }
 
+/**
+ * Change the size of an allocated block (HeapReAlloc).
+ *
+ * @param block The memory. NULL makes the function act as malloc.
+ * @param size The new size. 0 releases the block and gives NULL.
+ * @return The new block, or NULL if allocation fails.
+ */
 extern "C" void *realloc(void *block, size_t size) {
     if (!block) {
         return malloc(size);
@@ -186,15 +275,30 @@ extern "C" void *realloc(void *block, size_t size) {
     return HeapReAlloc(GetProcessHeap(), 0, block, size);
 }
 
+/** Stop the process with exit code 3. */
 extern "C" void abort(void) {
     ExitProcess(3);
 }
 
+/**
+ * Register a function to call at exit.
+ *
+ * This CRT does not call exit functions. The function is ignored.
+ *
+ * @return 0.
+ */
 extern "C" int atexit(void (*function)(void)) {
     (void)function;
     return 0;
 }
 
+/**
+ * Register a destructor for a static object (Itanium C++ ABI).
+ *
+ * This CRT does not run static destructors. The call is ignored.
+ *
+ * @return 0.
+ */
 extern "C" int __cxa_atexit(void (*function)(void *), void *arg, void *dso) {
     (void)function;
     (void)arg;
@@ -202,35 +306,49 @@ extern "C" int __cxa_atexit(void (*function)(void *), void *arg, void *dso) {
     return 0;
 }
 
+/** Stop the process with exit code 1 when a pure virtual function is called. */
 extern "C" void __cxa_pure_virtual(void) {
     ExitProcess(1);
 }
 
+/** Allocate memory for one C++ object with malloc. Size 0 is changed to 1. */
 void *operator new(size_t count) {
     return malloc(count ? count : 1);
 }
 
+/** Allocate memory for a C++ array with malloc. Size 0 is changed to 1. */
 void *operator new[](size_t count) {
     return malloc(count ? count : 1);
 }
 
+/** Release the memory of one C++ object with free. */
 void operator delete(void *ptr) noexcept {
     free(ptr);
 }
 
+/** Release the memory of a C++ array with free. */
 void operator delete[](void *ptr) noexcept {
     free(ptr);
 }
 
+/** Release the memory of one C++ object with free. The size is not used. */
 void operator delete(void *ptr, size_t) noexcept {
     free(ptr);
 }
 
+/** Release the memory of a C++ array with free. The size is not used. */
 void operator delete[](void *ptr, size_t) noexcept {
     free(ptr);
 }
 
 #if defined(__i386__)
+/**
+ * Touch each 4 KiB page of a large stack allocation in order (stack probe).
+ *
+ * The compiler calls this function with the allocation size in EAX/RAX.
+ * Windows grows the stack only one guard page at a time, so each page
+ * must be touched in order. All registers are kept.
+ */
 extern "C" __attribute__((naked)) void __chkstk_ms(void) {
     __asm__ __volatile__(
         "pushl %ecx\n\t"
@@ -252,6 +370,18 @@ extern "C" __attribute__((naked)) void __chkstk_ms(void) {
         "ret\n\t");
 }
 
+/**
+ * Divide two unsigned 64-bit numbers with 32-bit operations (shift-and-subtract).
+ *
+ * @param nlo The low 32 bits of the dividend.
+ * @param nhi The high 32 bits of the dividend.
+ * @param dlo The low 32 bits of the divisor.
+ * @param dhi The high 32 bits of the divisor.
+ * @param qlo Receives the low 32 bits of the quotient.
+ * @param qhi Receives the high 32 bits of the quotient.
+ * @param rlo Receives the low 32 bits of the remainder.
+ * @param rhi Receives the high 32 bits of the remainder.
+ */
 static void udivmod64(uint32_t nlo, uint32_t nhi, uint32_t dlo, uint32_t dhi, uint32_t *qlo, uint32_t *qhi, uint32_t *rlo, uint32_t *rhi) {
     uint32_t ql = 0;
     uint32_t qh = 0;
@@ -288,6 +418,11 @@ static void udivmod64(uint32_t nlo, uint32_t nhi, uint32_t dlo, uint32_t dhi, ui
     *rhi = rh;
 }
 
+/**
+ * Compiler helper: unsigned 64-bit division (i386).
+ *
+ * @return n / d.
+ */
 extern "C" unsigned long long __udivdi3(unsigned long long n, unsigned long long d) {
     union {
         unsigned long long v;
@@ -300,6 +435,11 @@ extern "C" unsigned long long __udivdi3(unsigned long long n, unsigned long long
     return Q.v;
 }
 
+/**
+ * Compiler helper: unsigned 64-bit remainder (i386).
+ *
+ * @return n % d.
+ */
 extern "C" unsigned long long __umoddi3(unsigned long long n, unsigned long long d) {
     union {
         unsigned long long v;
@@ -312,6 +452,12 @@ extern "C" unsigned long long __umoddi3(unsigned long long n, unsigned long long
     return R.v;
 }
 
+/**
+ * Compiler helper: unsigned 64-bit division and remainder (i386).
+ *
+ * @param rem Receives n % d. NULL is permitted.
+ * @return n / d.
+ */
 extern "C" unsigned long long __udivmoddi4(unsigned long long n, unsigned long long d, unsigned long long *rem) {
     unsigned long long quot = __udivdi3(n, d);
     if (rem) {
@@ -320,6 +466,11 @@ extern "C" unsigned long long __udivmoddi4(unsigned long long n, unsigned long l
     return quot;
 }
 
+/**
+ * Compiler helper: signed 64-bit division, rounded toward 0 (i386).
+ *
+ * @return a / b.
+ */
 extern "C" long long __divdi3(long long a, long long b) {
     int neg = 0;
     unsigned long long ua;
@@ -344,6 +495,11 @@ extern "C" long long __divdi3(long long a, long long b) {
     return (long long)uq;
 }
 
+/**
+ * Compiler helper: signed 64-bit remainder. The sign follows a (i386).
+ *
+ * @return a % b.
+ */
 extern "C" long long __moddi3(long long a, long long b) {
     int neg = a < 0;
     unsigned long long ua = a < 0 ? (0u - (unsigned long long)a) : (unsigned long long)a;
@@ -355,6 +511,11 @@ extern "C" long long __moddi3(long long a, long long b) {
     return (long long)ur;
 }
 
+/**
+ * Compiler helper: 64-bit multiplication with 32-bit operations (i386).
+ *
+ * @return The low 64 bits of a * b.
+ */
 extern "C" long long __muldi3(long long a, long long b) {
     union {
         unsigned long long v;
@@ -371,6 +532,11 @@ extern "C" long long __muldi3(long long a, long long b) {
     return (long long)R.v;
 }
 
+/**
+ * Compiler helper: logical right shift of a 64-bit value (i386).
+ *
+ * @return value >> amount, with 0 bits shifted in.
+ */
 extern "C" unsigned long long __lshrdi3(unsigned long long value, int amount) {
     union {
         unsigned long long v;
@@ -395,6 +561,11 @@ extern "C" unsigned long long __lshrdi3(unsigned long long value, int amount) {
     return u.v;
 }
 
+/**
+ * Compiler helper: left shift of a 64-bit value (i386).
+ *
+ * @return value << amount.
+ */
 extern "C" unsigned long long __ashldi3(unsigned long long value, int amount) {
     union {
         unsigned long long v;
@@ -419,6 +590,11 @@ extern "C" unsigned long long __ashldi3(unsigned long long value, int amount) {
     return u.v;
 }
 
+/**
+ * Compiler helper: arithmetic right shift of a 64-bit value (i386).
+ *
+ * @return value >> amount, with the sign bit shifted in.
+ */
 extern "C" long long __ashrdi3(long long value, int amount) {
     union {
         unsigned long long v;
@@ -449,6 +625,13 @@ extern "C" long long __ashrdi3(long long value, int amount) {
     return (long long)u.v;
 }
 #elif defined(__x86_64__)
+/**
+ * Touch each 4 KiB page of a large stack allocation in order (stack probe).
+ *
+ * The compiler calls this function with the allocation size in EAX/RAX.
+ * Windows grows the stack only one guard page at a time, so each page
+ * must be touched in order. All registers are kept.
+ */
 extern "C" __attribute__((naked)) void __chkstk_ms(void) {
     __asm__ __volatile__(
         "pushq %rcx\n\t"
@@ -473,6 +656,12 @@ extern "C" __attribute__((naked)) void __chkstk_ms(void) {
 
 static int main_ctors_done = 0;
 
+/**
+ * Run the static constructors in __init_array one time.
+ *
+ * The compiler calls this function at the start of main. mainCRTStartup
+ * also calls it. The second and later calls do nothing.
+ */
 extern "C" void __main(void) {
     umskt_ctor *ctor;
     if (main_ctors_done) {
@@ -489,6 +678,17 @@ extern "C" void __main(void) {
     }
 }
 
+/**
+ * Add one character to the format output.
+ *
+ * The character is stored only if space for it and the NUL remains.
+ * The count always increases, so the caller can get the full length.
+ *
+ * @param dst The output buffer.
+ * @param cap The size of the buffer.
+ * @param used The number of characters so far. The function increases it.
+ * @param ch The character.
+ */
 static void fmt_putc(char *dst, size_t cap, size_t *used, char ch) {
     if (*used + 1 < cap) {
         dst[*used] = ch;
@@ -496,6 +696,11 @@ static void fmt_putc(char *dst, size_t cap, size_t *used, char ch) {
     (*used)++;
 }
 
+/**
+ * Add a string to the format output. NULL is written as "(null)".
+ *
+ * See fmt_putc for dst, cap and used.
+ */
 static void fmt_puts(char *dst, size_t cap, size_t *used, const char *text) {
     if (!text) {
         text = "(null)";
@@ -505,6 +710,18 @@ static void fmt_puts(char *dst, size_t cap, size_t *used, const char *text) {
     }
 }
 
+/**
+ * Add a digit string to the format output with padding to a minimum width.
+ *
+ * With zero padding, a leading minus sign goes before the zeros.
+ *
+ * @param digits The digit string. It can start with '-'.
+ * @param count The number of characters in digits.
+ * @param width The minimum field width.
+ * @param zero 1 to pad with '0', 0 to pad with spaces.
+ *
+ * See fmt_putc for dst, cap and used.
+ */
 static void fmt_pad(char *dst, size_t cap, size_t *used, const char *digits, int count, int width, int zero) {
     int pad = width - count;
     if (digits[0] == '-' && zero) {
@@ -521,6 +738,17 @@ static void fmt_pad(char *dst, size_t cap, size_t *used, const char *digits, int
     }
 }
 
+/**
+ * Add an unsigned number to the format output.
+ *
+ * @param value The number.
+ * @param base 10 or 16.
+ * @param upper 1 for uppercase hexadecimal letters.
+ * @param width The minimum field width.
+ * @param zero 1 to pad with '0'.
+ *
+ * See fmt_putc for dst, cap and used.
+ */
 static void fmt_u64(char *dst, size_t cap, size_t *used, unsigned long long value, unsigned base, int upper, int width, int zero) {
     char rev[72];
     int count = 0;
@@ -543,6 +771,19 @@ static void fmt_u64(char *dst, size_t cap, size_t *used, unsigned long long valu
     }
 }
 
+/**
+ * Format text into a buffer. This is a small printf for the freestanding build.
+ *
+ * Supported: %%, %s, %c, %d, %i, %u, %x, %X, the flag 0, a width, and the
+ * length modifiers l and ll. Other conversions are copied as text.
+ *
+ * @param dst The output buffer.
+ * @param cap The size of the buffer, with space for the NUL.
+ * @param fmt The format string. NULL is an empty string.
+ * @param ap The values.
+ * @return The length of the full text, without the NUL. If this is cap or more,
+ *         the output was cut.
+ */
 static int umskt_vsnprintf(char *dst, size_t cap, const char *fmt, va_list ap) {
     size_t used = 0;
     if (!fmt) {
@@ -663,14 +904,24 @@ static int umskt_vsnprintf(char *dst, size_t cap, const char *fmt, va_list ap) {
 #undef vsnprintf
 #endif
 
+/**
+ * Format text into a buffer (va_list). The mingw-w64 headers map vsnprintf to
+ * this name. See umskt_vsnprintf.
+ */
 extern "C" int __mingw_vsnprintf(char *dst, size_t cap, const char *fmt, va_list ap) {
     return umskt_vsnprintf(dst, cap, fmt, ap);
 }
 
+/** Format text into a buffer (va_list). See umskt_vsnprintf. */
 extern "C" int vsnprintf(char *dst, size_t cap, const char *fmt, va_list ap) {
     return umskt_vsnprintf(dst, cap, fmt, ap);
 }
 
+/**
+ * Format text into a buffer. See umskt_vsnprintf.
+ *
+ * @return The length of the full text, without the NUL.
+ */
 extern "C" int snprintf(char *dst, size_t cap, const char *fmt, ...) {
     va_list ap;
     int count;
@@ -699,10 +950,22 @@ extern "C" int __mingw_snprintf(char *dst, size_t cap, const char *fmt, ...) {
     return count;
 }
 
+/**
+ * Find if a character is a space, tab, carriage return or line feed.
+ *
+ * @return 1 if it is, 0 if it is not.
+ */
 static int is_space(char ch) {
     return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
 }
 
+/**
+ * Start the program. This is the entry point of the freestanding Windows build.
+ *
+ * The function runs the static constructors, selects the BN kernels, splits
+ * the command line into argv (double quotes group words), calls main, and
+ * ends the process with the return value of main.
+ */
 extern "C" void mainCRTStartup(void) {
     char *command = GetCommandLineA();
     char *buffer;

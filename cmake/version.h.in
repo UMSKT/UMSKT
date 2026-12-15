@@ -1,0 +1,25 @@
+/* This file is a part of the UMSKT Project.
+ *
+ * Copyleft (C) 2019-2026 UMSKT Contributors (et.al.)
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * The version of UMSKT. CMake makes umskt/version.h from cmake/version.h.in.
+ * Do not edit the generated file.
+ */
+
+#ifndef UMSKT_VERSION_H
+#define UMSKT_VERSION_H
+
+/** Major version. */
+#define UMSKT_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+
+/** Minor version. */
+#define UMSKT_VERSION_MINOR @PROJECT_VERSION_MINOR@
+
+/** Patch version. */
+#define UMSKT_VERSION_PATCH @PROJECT_VERSION_PATCH@
+
+/** Full version, with the release suffix (for example "0.5.0-beta"). */
+#define UMSKT_VERSION_STRING "@UMSKT_VERSION_STRING@"
+
+#endif /* UMSKT_VERSION_H */

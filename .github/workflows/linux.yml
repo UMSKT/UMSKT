@@ -28,10 +28,18 @@ on:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
 
 # Static Linux programs, compiled with clang (LLVM), the first-party compiler
 # of UMSKT. The static link (UMSKT_STATIC_EXE) uses the C library of the
 # runner. UMSKT does not use the parts of glibc that need dynamic loading.
+# The GoogleTest unit tests (ctest) examine libumskt, the C interface and the CLI.
 jobs:
   build:
     strategy:
@@ -67,23 +75,12 @@ jobs:
       run: |
         cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
           -DUMSKT_STATIC_EXE=ON -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON \
-          -DCMAKE_C_FLAGS="${{ matrix.cflags }}" -DCMAKE_CXX_FLAGS="${{ matrix.cflags }}"
+          -DCMAKE_C_FLAGS="${{ matrix.cflags }}" -DCMAKE_CXX_FLAGS="${{ matrix.cflags }}" \
+          -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
         cmake --build build --parallel
         file build/umskt
 
-    - name: Test UMSKT
-      run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
-        echo Test 4 - PIDGEN2 key
-        ./umskt -V 06099-OEM-0009516-11111
-
-    - name: Run known-vector tests
+    - name: Run the unit tests
       run: ctest --test-dir build --output-on-failure
 
     - name: Test the shared library and its C interface

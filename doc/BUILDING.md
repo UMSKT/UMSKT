@@ -29,7 +29,7 @@ The Windows x86 and x64 programs are freestanding. They use the C runtime in `sr
    cmake --build build --parallel
    ```
 
-3. Optional: add `-DUMSKT_BUILD_TESTS=ON` to build the tests. Refer to [TESTING.md](TESTING.md).
+3. Optional: add `-DUMSKT_BUILD_TESTS=ON` to build the unit tests. They need CMake 3.20 or later and GoogleTest. CMake downloads GoogleTest if it does not find it. Refer to [TESTING.md](TESTING.md).
 4. Optional: add `-DUMSKT_BUILD_LIBRARY=ON` to build the library `libumskt` with its C interface. Add `-DBUILD_SHARED_LIBS=ON` to make a shared library. Refer to [LIBRARY.md](LIBRARY.md).
 5. Optional (Linux): add `-DUMSKT_STATIC_EXE=ON` to link the program statically. The CI release programs are static. For a 32-bit x86 program on an x86_64 computer, install `gcc-multilib` and `g++-multilib` and add `-DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32`. `MUSL_STATIC` is the earlier name of `UMSKT_STATIC_EXE`.
 
@@ -146,3 +146,7 @@ docker run --rm -v "$PWD:/src" ghcr.io/clang-retro/toolchain sh -c \
 ```
 
 The images do not always include CMake. If CMake is not in the image, install it first.
+
+## Version
+
+The version is in `CMakeLists.txt`. To add a suffix to the version, set `-DUMSKT_VERSION_SUFFIX=-dev` (for example). `umskt --version` shows the version. Refer to [RELEASING.md](RELEASING.md).

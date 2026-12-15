@@ -86,6 +86,13 @@ int UMSKT_GetApiVersion(void) {
 }
 
 /**
+ * Get the version string of the library.
+ */
+const char *UMSKT_GetVersionString(void) {
+    return UMSKT_VERSION_STRING;
+}
+
+/**
  * Load the curve of a BINK from decimal strings.
  */
 PIDGEN3_Curve *PIDGEN3_Curve_new(const char *p, const char *a, const char *b, const char *gx, const char *gy,

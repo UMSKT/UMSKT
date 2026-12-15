@@ -28,6 +28,14 @@
 static uint32_t rng_state[4] = {0xA3C59AC3u, 0x6F372C1Du, 0x19E8B2A5u, 0xC0FFEE11u};
 static int rng_ready = 0;
 
+/**
+ * Advance the fallback generator (xorshift128) by one step.
+ *
+ * This generator is not cryptographically secure. RAND_bytes uses it only
+ * to mix with, or to replace, the operating system source.
+ *
+ * @return The next 32-bit output.
+ */
 static uint32_t rng_step(void) {
     uint32_t t = rng_state[3];
     uint32_t s = rng_state[0];
@@ -40,6 +48,11 @@ static uint32_t rng_step(void) {
     return rng_state[0];
 }
 
+/**
+ * Mix a 32-bit value into the state of the fallback generator.
+ *
+ * @param extra The value to mix, for example a time or counter value.
+ */
 static void rng_mix(uint32_t extra) {
     rng_state[0] ^= extra;
     rng_state[1] ^= extra * 0x9E3779B9u;
@@ -47,6 +60,12 @@ static void rng_mix(uint32_t extra) {
     rng_step();
 }
 
+/**
+ * Fill a buffer with output from the fallback generator.
+ *
+ * @param buf Receives num bytes.
+ * @param num The number of bytes.
+ */
 static void rng_fill(unsigned char *buf, int num) {
     int filled = 0;
     int i;
@@ -64,6 +83,7 @@ typedef int (WINAPI *CryptAcquireContextA_fn)(uintptr_t *prov, const char *conta
 typedef int (WINAPI *CryptGenRandom_fn)(uintptr_t prov, unsigned long len, unsigned char *buf);
 typedef int (WINAPI *CryptReleaseContext_fn)(uintptr_t prov, unsigned long flags);
 
+/** Mix time, counter and process values into the fallback generator. */
 static void rng_stir(void) {
     LARGE_INTEGER counter;
     SYSTEMTIME time;
@@ -77,6 +97,16 @@ static void rng_stir(void) {
     rng_mix(GetCurrentProcessId() ^ ((uint32_t)GetCurrentThreadId() << 16));
 }
 
+/**
+ * Get random bytes from the Windows CryptoAPI (CryptGenRandom).
+ *
+ * The function loads advapi32.dll at run time, so the program also starts on
+ * systems without it.
+ *
+ * @param buf Receives num bytes.
+ * @param num The number of bytes.
+ * @return 1 on success, 0 if the CryptoAPI is not available or fails.
+ */
 static int rng_capi(unsigned char *buf, int num) {
     HMODULE advapi;
     CryptAcquireContextA_fn acquire;
@@ -126,6 +156,7 @@ int RAND_bytes(unsigned char *buf, int num) {
     return 1;
 }
 #else
+/** Mix time, counter and process values into the fallback generator. */
 static void rng_stir(void) {
     rng_mix((uint32_t)time(NULL));
     rng_mix((uint32_t)clock());

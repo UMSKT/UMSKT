@@ -28,6 +28,13 @@ on:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
 
 env:
   CLANG_RETRO_TAG: nightly
@@ -51,14 +58,18 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-freebsd.cmake \
-            -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
+            -DUMSKT_BUILD_LIBRARY=ON \
+            -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
           cmake --build build --parallel
           file build/umskt
 
       - name: Build bsdrun
         run: cc -O2 -o bsdrun "$CLANG_RETRO_ROOT/share/clang-retro/bsdrun.c"
 
-      - name: Test UMSKT
+      # GoogleTest needs a C++ standard library. The clang-retro FreeBSD
+      # sysroot has none, so the unit tests run on the Linux, macOS and
+      # Windows ARM64 jobs. This step is a short smoke check of the program.
+      - name: Smoke check of the program
         run: |
           cd build
           echo Test 1 - generating key \(BINK1998\)
@@ -71,11 +82,6 @@ jobs:
           test "$cid" = "020052-539422-707952-510766-409626-387731-998883"
           echo Test 4 - PIDGEN2 key
           ../bsdrun ./umskt -V 06099-OEM-0009516-11111
-
-      - name: Run known-vector tests
-        run: |
-          ./bsdrun build/tests/umskt_tests
-          ./bsdrun build/tests/umskt_c_api_test
 
       - name: Move files to correct directory
         run: |

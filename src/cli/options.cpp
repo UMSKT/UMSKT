@@ -42,6 +42,8 @@ int parse_command_line(int argc, char *argv[], Options *options) {
             UMSKT::setDebug(1);
         } else if (streq(arg, "-h") || streq(arg, "--help")) {
             options->help = 1;
+        } else if (streq(arg, "--version")) {
+            options->version = 1;
         } else if (streq(arg, "-n") || streq(arg, "--number")) {
             int count;
             if (i == argc - 1 || !parse_int(argv[++i], &count)) {
@@ -49,7 +51,7 @@ int parse_command_line(int argc, char *argv[], Options *options) {
                 break;
             }
             options->numKeys = count;
-        } else if (streq(arg, "-b") || streq(arg, "--bink")) {
+        } else if (streq(arg, "-b") || streq(arg, "--binkid") || streq(arg, "--bink")) {
             if (i == argc - 1) {
                 options->error = 1;
                 break;

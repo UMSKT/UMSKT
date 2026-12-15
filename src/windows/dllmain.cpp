@@ -24,6 +24,16 @@
 #include <windows.h>
 #include "resource.h"
 
+/**
+ * Entry point of the DLL. Windows calls it when a process loads or unloads the DLL.
+ *
+ * On DLL_PROCESS_ATTACH the function turns off the thread notifications.
+ *
+ * @param hDllHandle The DLL module handle.
+ * @param nReason The reason for the call (DLL_PROCESS_ATTACH and others).
+ * @param Reserved Not used.
+ * @return TRUE.
+ */
 BOOLEAN WINAPI DllMain( IN HINSTANCE hDllHandle,
         IN DWORD     nReason,
         IN LPVOID    Reserved ) {

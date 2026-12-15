@@ -29,6 +29,14 @@ static int g_has_avx2 = 0;
 #if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
 
 #if defined(__GNUC__) || defined(__clang__)
+/**
+ * Find if the processor has the CPUID instruction.
+ *
+ * @return 1 if CPUID is available, 0 if it is not.
+ *
+ * On i386 the function toggles the ID flag (bit 21) in EFLAGS.
+ * On x86_64 CPUID is always available.
+ */
 static int cpuid_supported(void) {
 #if defined(__x86_64__) || defined(_M_X64)
     return 1;
@@ -53,6 +61,18 @@ static int cpuid_supported(void) {
 #endif
 }
 
+/**
+ * Run the CPUID instruction.
+ *
+ * @param leaf The CPUID leaf (EAX input).
+ * @param subleaf The CPUID subleaf (ECX input).
+ * @param eax Receives the EAX output.
+ * @param ebx Receives the EBX output.
+ * @param ecx Receives the ECX output.
+ * @param edx Receives the EDX output.
+ *
+ * If the compiler has no inline assembly, all outputs are set to 0.
+ */
 static void do_cpuid(unsigned int leaf, unsigned int subleaf, unsigned int *eax, unsigned int *ebx, unsigned int *ecx, unsigned int *edx) {
     __asm__ __volatile__(
         "cpuid"
@@ -60,6 +80,12 @@ static void do_cpuid(unsigned int leaf, unsigned int subleaf, unsigned int *eax,
         : "a"(leaf), "c"(subleaf));
 }
 
+/**
+ * Read an extended control register (XGETBV).
+ *
+ * @param index The register index. Index 0 is XCR0.
+ * @return The 64-bit register value, or 0 if the compiler has no inline assembly.
+ */
 static unsigned long long do_xgetbv(unsigned int index) {
     unsigned int eax;
     unsigned int edx;
@@ -70,22 +96,53 @@ static unsigned long long do_xgetbv(unsigned int index) {
     return ((unsigned long long)edx << 32) | eax;
 }
 #else
+/**
+ * Find if the processor has the CPUID instruction.
+ *
+ * @return 1 if CPUID is available, 0 if it is not.
+ *
+ * On i386 the function toggles the ID flag (bit 21) in EFLAGS.
+ * On x86_64 CPUID is always available.
+ */
 static int cpuid_supported(void) {
     return 0;
 }
 
+/**
+ * Run the CPUID instruction.
+ *
+ * @param leaf The CPUID leaf (EAX input).
+ * @param subleaf The CPUID subleaf (ECX input).
+ * @param eax Receives the EAX output.
+ * @param ebx Receives the EBX output.
+ * @param ecx Receives the ECX output.
+ * @param edx Receives the EDX output.
+ *
+ * If the compiler has no inline assembly, all outputs are set to 0.
+ */
 static void do_cpuid(unsigned int leaf, unsigned int subleaf, unsigned int *eax, unsigned int *ebx, unsigned int *ecx, unsigned int *edx) {
     (void)leaf;
     (void)subleaf;
     *eax = *ebx = *ecx = *edx = 0;
 }
 
+/**
+ * Read an extended control register (XGETBV).
+ *
+ * @param index The register index. Index 0 is XCR0.
+ * @return The 64-bit register value, or 0 if the compiler has no inline assembly.
+ */
 static unsigned long long do_xgetbv(unsigned int index) {
     (void)index;
     return 0;
 }
 #endif
 
+/**
+ * Find if the processor reports SSE2 (CPUID leaf 1, EDX bit 26).
+ *
+ * @return 1 if the processor reports SSE2, 0 if it does not.
+ */
 static int cpu_has_sse2_bit(void) {
     unsigned int eax = 0;
     unsigned int ebx = 0;
@@ -102,6 +159,14 @@ static int cpu_has_sse2_bit(void) {
     return (edx & (1u << 26)) != 0;
 }
 
+/**
+ * Find if the processor reports AVX2 and the operating system saves YMM state.
+ *
+ * The function checks OSXSAVE and AVX (leaf 1), XCR0 bits 1 and 2,
+ * and AVX2 (leaf 7, EBX bit 5).
+ *
+ * @return 1 if AVX2 is usable, 0 if it is not.
+ */
 static int cpu_has_avx2_bits(void) {
     unsigned int eax = 0;
     unsigned int ebx = 0;
@@ -133,6 +198,14 @@ static int cpu_has_avx2_bits(void) {
     return (ebx & (1u << 5)) != 0;
 }
 
+/**
+ * Find if the operating system lets programs use SSE2.
+ *
+ * On Windows the function asks IsProcessorFeaturePresent.
+ * On other systems it returns 1.
+ *
+ * @return 1 if SSE2 is permitted, 0 if it is not.
+ */
 static int os_supports_sse2(void) {
 #if defined(UMSKT_FREESTANDING) || defined(_WIN32)
     return IsProcessorFeaturePresent(PF_XMMI64_INSTRUCTIONS_AVAILABLE) ? 1 : 0;
@@ -141,6 +214,14 @@ static int os_supports_sse2(void) {
 #endif
 }
 
+/**
+ * Find if the operating system lets programs use AVX2.
+ *
+ * On Windows the function asks IsProcessorFeaturePresent.
+ * On other systems it returns 1.
+ *
+ * @return 1 if AVX2 is permitted, 0 if it is not.
+ */
 static int os_supports_avx2(void) {
 #if defined(UMSKT_FREESTANDING) || defined(_WIN32)
     return IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE) ? 1 : 0;
@@ -151,24 +232,58 @@ static int os_supports_avx2(void) {
 
 #else
 
+/**
+ * Find if the processor reports SSE2 (CPUID leaf 1, EDX bit 26).
+ *
+ * @return 1 if the processor reports SSE2, 0 if it does not.
+ */
 static int cpu_has_sse2_bit(void) {
     return 0;
 }
 
+/**
+ * Find if the processor reports AVX2 and the operating system saves YMM state.
+ *
+ * The function checks OSXSAVE and AVX (leaf 1), XCR0 bits 1 and 2,
+ * and AVX2 (leaf 7, EBX bit 5).
+ *
+ * @return 1 if AVX2 is usable, 0 if it is not.
+ */
 static int cpu_has_avx2_bits(void) {
     return 0;
 }
 
+/**
+ * Find if the operating system lets programs use SSE2.
+ *
+ * On Windows the function asks IsProcessorFeaturePresent.
+ * On other systems it returns 1.
+ *
+ * @return 1 if SSE2 is permitted, 0 if it is not.
+ */
 static int os_supports_sse2(void) {
     return 0;
 }
 
+/**
+ * Find if the operating system lets programs use AVX2.
+ *
+ * On Windows the function asks IsProcessorFeaturePresent.
+ * On other systems it returns 1.
+ *
+ * @return 1 if AVX2 is permitted, 0 if it is not.
+ */
 static int os_supports_avx2(void) {
     return 0;
 }
 
 #endif
 
+/**
+ * Detect the processor features one time and keep the result.
+ *
+ * The function does nothing on the second and later calls.
+ */
 void umskt_cpu_init(void) {
     if (g_cpu_ready) {
         return;
@@ -178,11 +293,21 @@ void umskt_cpu_init(void) {
     g_cpu_ready = 1;
 }
 
+/**
+ * Find if the SSE2 code paths are usable.
+ *
+ * @return 1 if SSE2 is usable, 0 if it is not.
+ */
 int umskt_cpu_has_sse2(void) {
     umskt_cpu_init();
     return g_has_sse2;
 }
 
+/**
+ * Find if the AVX2 code paths are usable.
+ *
+ * @return 1 if AVX2 is usable, 0 if it is not.
+ */
 int umskt_cpu_has_avx2(void) {
     umskt_cpu_init();
     return g_has_avx2;

@@ -13,19 +13,30 @@
 extern "C" {
 #endif
 
+/** Montgomery multiplication with portable C code. See bn_kernels.inc.cpp. */
 void umskt_mont_mul_scalar(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw);
+/** Limb multiplication with portable C code. See bn_kernels.inc.cpp. */
 void umskt_bn_mul_limbs_scalar(uint32_t *r, const uint32_t *a, int an, const uint32_t *b, int bn);
 
 #if defined(UMSKT_HAVE_SSE2_KERNELS)
+/** Montgomery multiplication, compiled for SSE2. See bn_kernels.inc.cpp. */
 void umskt_mont_mul_sse2(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw);
+/** Limb multiplication, compiled for SSE2. See bn_kernels.inc.cpp. */
 void umskt_bn_mul_limbs_sse2(uint32_t *r, const uint32_t *a, int an, const uint32_t *b, int bn);
 #endif
 
 #if defined(UMSKT_HAVE_AVX2_KERNELS)
+/** Montgomery multiplication, compiled for AVX2. See bn_kernels.inc.cpp. */
 void umskt_mont_mul_avx2(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw);
+/** Limb multiplication, compiled for AVX2. See bn_kernels.inc.cpp. */
 void umskt_bn_mul_limbs_avx2(uint32_t *r, const uint32_t *a, int an, const uint32_t *b, int bn);
 #endif
 
+/**
+ * Select the fastest kernels that the processor can use.
+ *
+ * The BN functions call this function. It is safe to call it more than one time.
+ */
 void umskt_bn_dispatch_init(void);
 
 #ifdef __cplusplus

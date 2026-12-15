@@ -13,7 +13,7 @@
 
 #include <stdlib.h>
 
-#include "umskt_test.h"
+#include <gtest/gtest.h>
 #include "test_vectors.h"
 
 #include "crypto/mini_openssl.h"
@@ -43,7 +43,8 @@ static BIGNUM *bn(const char *dec) {
  */
 static void expectDec(const BIGNUM *v, const char *expected, const char *file, int line) {
     char *s = BN_bn2dec(v);
-    umskt_test_streq(s, expected, file, line);
+    testing::ScopedTrace trace(file, line, "EXPECT_DEC");
+    EXPECT_STREQ(s, expected);
     free(s);
 }
 
@@ -52,7 +53,7 @@ static void expectDec(const BIGNUM *v, const char *expected, const char *file, i
 /**
  * Decimal parse and print must give the same string.
  */
-UT_TEST(MiniBN_DecimalRoundTrip) {
+TEST(MiniBN, DecimalRoundTrip) {
     BIGNUM *a = bn(kBink2E.p);
     EXPECT_DEC(a, kBink2E.p);
     BN_free(a);
@@ -61,7 +62,7 @@ UT_TEST(MiniBN_DecimalRoundTrip) {
 /**
  * Modular add, subtract, multiply, square and inverse modulo the BINK 2E prime.
  */
-UT_TEST(MiniBN_ModularArithmetic) {
+TEST(MiniBN, ModularArithmetic) {
     BN_CTX *ctx = BN_CTX_new();
     BIGNUM *p = bn(kBink2E.p), *a = bn(kA), *b = bn(kB), *r = BN_new();
 
@@ -86,14 +87,14 @@ UT_TEST(MiniBN_ModularArithmetic) {
 /**
  * The modular square root of a^2 must be a or p - a.
  */
-UT_TEST(MiniBN_ModularSqrt) {
+TEST(MiniBN, ModularSqrt) {
     BN_CTX *ctx = BN_CTX_new();
     BIGNUM *p = bn(kBink2E.p), *a = bn(kA), *sq = BN_new(), *r = BN_new();
 
     BN_mod_sqr(sq, a, p, ctx);
-    UT_EXPECT(BN_mod_sqrt(r, sq, p, ctx) != NULL);
+    EXPECT_TRUE(BN_mod_sqrt(r, sq, p, ctx) != NULL);
     char *s = BN_bn2dec(r);
-    UT_EXPECT(s && (strcmp(s, kA) == 0 ||
+    EXPECT_TRUE(s && (strcmp(s, kA) == 0 ||
                     strcmp(s, "22604814143135632990679956684344311209819952803216271952348748066512410596250205888531136708443057362638816726747351") == 0));
     free(s);
 
@@ -107,10 +108,10 @@ UT_TEST(MiniBN_ModularSqrt) {
 /**
  * Word division gives the known quotient and remainder.
  */
-UT_TEST(MiniBN_DivWord) {
+TEST(MiniBN, DivWord) {
     BIGNUM *a = bn(kA);
     BN_ULONG rem = BN_div_word(a, 1000003);
-    UT_EXPECT(rem == 392219);
+    EXPECT_TRUE(rem == 392219);
     EXPECT_DEC(a, "123456418643089749631985671933107657466039947559058557");
     BN_free(a);
 }
@@ -118,16 +119,16 @@ UT_TEST(MiniBN_DivWord) {
 /**
  * Little-endian and big-endian byte conversions agree.
  */
-UT_TEST(MiniBN_ByteOrder) {
+TEST(MiniBN, ByteOrder) {
     unsigned char be[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     unsigned char le[8] = {0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01};
     unsigned char out[8];
     BIGNUM *x = BN_bin2bn(be, 8, NULL);
     BIGNUM *y = BN_lebin2bn(le, 8, NULL);
-    UT_EXPECT(BN_ucmp(x, y) == 0);
+    EXPECT_TRUE(BN_ucmp(x, y) == 0);
     EXPECT_DEC(x, "72623859790382856");
-    UT_EXPECT(BN_bn2lebinpad(x, out, 8) == 8);
-    UT_EXPECT(memcmp(out, le, 8) == 0);
+    EXPECT_TRUE(BN_bn2lebinpad(x, out, 8) == 8);
+    EXPECT_TRUE(memcmp(out, le, 8) == 0);
     BN_free(x);
     BN_free(y);
 }
@@ -136,7 +137,7 @@ UT_TEST(MiniBN_ByteOrder) {
  * For the BINK 2E generator G and order n: (a + b)G = aG + bG, and
  * (n + 1)G = G.
  */
-UT_TEST(MiniEC_GroupLaw) {
+TEST(MiniEC, GroupLaw) {
     BN_CTX *ctx = BN_CTX_new();
     BIGNUM *p = bn(kBink2E.p), *ca = bn(kBink2E.a), *cb = bn(kBink2E.b);
     BIGNUM *gx = bn(kBink2E.gx), *gy = bn(kBink2E.gy), *n = bn(kBink2E.n);
@@ -152,13 +153,13 @@ UT_TEST(MiniEC_GroupLaw) {
     EC_POINT_mul(g, R, NULL, G, k3, ctx);
     EC_POINT_get_affine_coordinates(g, P, x1, y1, ctx);
     EC_POINT_get_affine_coordinates(g, R, x2, y2, ctx);
-    UT_EXPECT(BN_ucmp(x1, x2) == 0 && BN_ucmp(y1, y2) == 0);
-    UT_EXPECT(EC_POINT_is_on_curve(g, R, ctx) == 1);
+    EXPECT_TRUE(BN_ucmp(x1, x2) == 0 && BN_ucmp(y1, y2) == 0);
+    EXPECT_TRUE(EC_POINT_is_on_curve(g, R, ctx) == 1);
 
     BN_add_word(n, 1);
     EC_POINT_mul(g, R, NULL, G, n, ctx);
     EC_POINT_get_affine_coordinates(g, R, x2, y2, ctx);
-    UT_EXPECT(BN_ucmp(x2, gx) == 0 && BN_ucmp(y2, gy) == 0);
+    EXPECT_TRUE(BN_ucmp(x2, gx) == 0 && BN_ucmp(y2, gy) == 0);
 
     EC_POINT_free(G);
     EC_POINT_free(P);
@@ -174,14 +175,14 @@ UT_TEST(MiniEC_GroupLaw) {
 /**
  * SHA-1 of "abc" and of the empty string give the FIPS 180 test digests.
  */
-UT_TEST(MiniSHA1_KnownDigests) {
+TEST(MiniSHA1, KnownDigests) {
     static const unsigned char abc[20] = {0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e,
                                           0x25, 0x71, 0x78, 0x50, 0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d};
     static const unsigned char empty[20] = {0xda, 0x39, 0xa3, 0xee, 0x5e, 0x6b, 0x4b, 0x0d, 0x32, 0x55,
                                             0xbf, 0xef, 0x95, 0x60, 0x18, 0x90, 0xaf, 0xd8, 0x07, 0x09};
     unsigned char md[20];
     SHA1((const unsigned char *)"abc", 3, md);
-    UT_EXPECT(memcmp(md, abc, 20) == 0);
+    EXPECT_TRUE(memcmp(md, abc, 20) == 0);
     SHA1((const unsigned char *)"", 0, md);
-    UT_EXPECT(memcmp(md, empty, 20) == 0);
+    EXPECT_TRUE(memcmp(md, empty, 20) == 0);
 }

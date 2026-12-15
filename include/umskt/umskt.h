@@ -20,6 +20,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "umskt/version.h"
+
 /* UMSKT_API marks the functions of the C interface. With Emscripten, the
  * functions stay in the WebAssembly module, so that JavaScript can call them. */
 #if defined(__EMSCRIPTEN__)
@@ -107,6 +109,13 @@ typedef struct PIDGEN3_Curve PIDGEN3_Curve;
  * @return UMSKT_API_VERSION of the library.
  */
 UMSKT_API int UMSKT_GetApiVersion(void);
+
+/**
+ * Get the version of the library, for example "0.5.0" or "0.5.0-beta".
+ *
+ * @return UMSKT_VERSION_STRING of the library. Do not free it.
+ */
+UMSKT_API const char *UMSKT_GetVersionString(void);
 
 /**
  * Load the curve of a BINK from decimal strings, as in keys.json.

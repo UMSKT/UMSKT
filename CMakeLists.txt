@@ -19,7 +19,7 @@
 # @Maintainer Neo
 
 CMAKE_MINIMUM_REQUIRED(VERSION 3.12)
-PROJECT(UMSKT)
+PROJECT(UMSKT VERSION 0.5.0 LANGUAGES C CXX)
 
 # The freestanding Windows build uses clang-retro (https://clang-retro.github.io/).
 # Select it with a toolchain file in cmake/toolchains, for example:
@@ -61,7 +61,7 @@ OPTION(UMSKT_STATIC_EXE "Link the umskt program statically (Linux with glibc or 
 OPTION(MUSL_STATIC "Earlier name of UMSKT_STATIC_EXE" OFF)
 OPTION(MSVC_MSDOS_STUB "Specify a custom MS-DOS stub for a 32-bit MSVC compilation" OFF)
 OPTION(WINDOWS_ARM "Enable compilation for Windows on ARM (requires appropriate toolchain)" OFF)
-OPTION(UMSKT_BUILD_TESTS "Build the libumskt known-vector tests (hosted builds only)" OFF)
+OPTION(UMSKT_BUILD_TESTS "Build the GoogleTest unit tests (targets with a C++ standard library only)" OFF)
 OPTION(UMSKT_BUILD_LIBRARY "Build libumskt with its C interface: static, or shared if BUILD_SHARED_LIBS is ON (hosted builds only)" OFF)
 
 SET(UMSKT_LINK_LIBS ${UMSKT_LINK_LIBS})
@@ -136,9 +136,8 @@ IF(UMSKT_STATIC_EXE)
     MESSAGE(STATUS "[UMSKT] Performing a fully static build")
     SET(BUILD_SHARED_LIBS OFF)
 
-    # -static links the C library, the C++ runtime and the compiler runtime
-    # statically, with GCC and with clang. The link flags are not compile flags.
-    SET(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
+    # The umskt target gets -static below. Only the program is static: the
+    # unit test programs stay dynamic, because GoogleTest uses getaddrinfo.
     SET(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
 ENDIF()
 
@@ -175,9 +174,10 @@ set(UMSKT_LIB_SOURCES
     src/libumskt/debugoutput.cpp
 )
 
-# CLI sources. The CLI uses libumskt through the umskt_core object library.
-set(UMSKT_SOURCES
-    src/cli/main.cpp
+# CLI sources, without main.cpp. They are compiled one time as the object
+# library umskt_cli_core, which the program and the CLI unit tests use. The
+# CLI uses libumskt through the umskt_core object library.
+set(UMSKT_CLI_SOURCES
     src/cli/options.cpp
     src/cli/help.cpp
     src/cli/output.cpp
@@ -191,25 +191,41 @@ set(UMSKT_SOURCES
     ${UMSKT_KEYS_EMBED}
 )
 
+# Sources of the program only.
+set(UMSKT_SOURCES src/cli/main.cpp)
 if (UMSKT_FREESTANDING)
     list(APPEND UMSKT_SOURCES src/windows/crt_win32.cpp src/windows/umskt.rc)
 elseif (WIN32)
     list(APPEND UMSKT_SOURCES src/windows/umskt.rc)
 endif()
 
+# Version of UMSKT. Release builds give a suffix (for example "-beta" or
+# "-nightly.20261215+abc1234") with -DUMSKT_VERSION_SUFFIX=...
+set(UMSKT_VERSION_SUFFIX "" CACHE STRING "Suffix of the version string, for example -beta")
+set(UMSKT_VERSION_STRING "${PROJECT_VERSION}${UMSKT_VERSION_SUFFIX}")
+configure_file(cmake/version.h.in "${CMAKE_BINARY_DIR}/include/umskt/version.h" @ONLY)
+message(STATUS "[UMSKT] Version ${UMSKT_VERSION_STRING}")
+
 # libumskt is compiled one time as an object library. The CLI, the optional
 # static library and the tests use the same objects. Every compile option and
-# definition below is applied to both UMSKT_COMPILE_TARGETS.
+# definition below is applied to all UMSKT_COMPILE_TARGETS.
 add_library(umskt_core OBJECT ${UMSKT_LIB_SOURCES})
-target_include_directories(umskt_core PUBLIC "${CMAKE_SOURCE_DIR}/include")
+target_include_directories(umskt_core PUBLIC "${CMAKE_SOURCE_DIR}/include" "${CMAKE_BINARY_DIR}/include")
 # Only the C interface of include/umskt/umskt.h (UMSKT_API) is visible
 # outside the shared library. The C++ classes stay internal.
 set_target_properties(umskt_core PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON)
+add_library(umskt_cli_core OBJECT ${UMSKT_CLI_SOURCES})
+target_link_libraries(umskt_cli_core PUBLIC umskt_core)
 add_executable(umskt ${UMSKT_SOURCES})
-target_link_libraries(umskt PRIVATE umskt_core)
-set(UMSKT_COMPILE_TARGETS umskt umskt_core)
+target_link_libraries(umskt PRIVATE umskt_cli_core umskt_core)
+if (UMSKT_STATIC_EXE)
+    # -static links the C library, the C++ runtime and the compiler runtime
+    # statically, with GCC and with clang. It is a link flag, not a compile flag.
+    set_property(TARGET umskt APPEND_STRING PROPERTY LINK_FLAGS " -static")
+endif()
+set(UMSKT_COMPILE_TARGETS umskt umskt_cli_core umskt_core)
 
 if (UMSKT_FREESTANDING)
     set(CMAKE_C_STANDARD_LIBRARIES "")
@@ -420,9 +436,10 @@ if (UMSKT_BUILD_LIBRARY)
         set_target_properties(libumskt PROPERTIES
             OUTPUT_NAME umskt
             LINKER_LANGUAGE CXX
-            PUBLIC_HEADER include/umskt/umskt.h)
+            PUBLIC_HEADER "include/umskt/umskt.h;${CMAKE_BINARY_DIR}/include/umskt/version.h")
         target_include_directories(libumskt PUBLIC
             $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
+            $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/include>
             $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
         if (BUILD_SHARED_LIBS)
             # Position-independent objects, and UMSKT_API as dllexport on Windows.
@@ -488,10 +505,11 @@ if (NOT UMSKT_HAVE_LIBRARY)
     target_compile_definitions(umskt_core PUBLIC UMSKT_STATIC)
 endif()
 
-# Known-vector tests. They need a hosted C library, so they are not
-# available for the freestanding Windows, MS-DOS or Emscripten builds.
+# GoogleTest unit tests (see doc/TESTING.md).
 if (UMSKT_BUILD_TESTS)
-    if (UMSKT_FREESTANDING OR UMSKT_CLANG_RETRO_DOS OR EMSCRIPTEN)
+    # GoogleTest needs a C++ standard library. The freestanding Windows, DOS,
+    # FreeBSD (clang-retro) and Emscripten builds do not have one.
+    if (UMSKT_FREESTANDING OR UMSKT_CLANG_RETRO_DOS OR UMSKT_CLANG_RETRO_FREEBSD OR EMSCRIPTEN)
         message(WARNING "[UMSKT] UMSKT_BUILD_TESTS is ignored for this target")
     else()
         enable_testing()

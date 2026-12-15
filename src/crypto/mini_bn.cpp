@@ -22,6 +22,12 @@ static umskt_mont_mul_fn g_mont_mul = umskt_mont_mul_scalar;
 static umskt_bn_mul_limbs_fn g_bn_mul_limbs = umskt_bn_mul_limbs_scalar;
 static int g_bn_dispatch_ready = 0;
 
+/**
+ * Select the fastest Montgomery and limb kernels for this processor.
+ *
+ * The order of preference is AVX2, then SSE2, then portable C.
+ * The function does nothing on the second and later calls.
+ */
 void umskt_bn_dispatch_init(void) {
     if (g_bn_dispatch_ready) {
         return;
@@ -45,6 +51,7 @@ void umskt_bn_dispatch_init(void) {
     g_bn_dispatch_ready = 1;
 }
 
+/** Make sure that the kernel pointers are set before the first use. */
 static void bn_dispatch_ensure(void) {
     if (!g_bn_dispatch_ready) {
         umskt_bn_dispatch_init();
@@ -62,6 +69,16 @@ struct bn_ctx_st {
     int unused;
 };
 
+/**
+ * Make the limb buffer of a number large enough for a given limb count.
+ *
+ * The buffer size doubles until it is large enough. New limbs are set to 0.
+ * The value of the number does not change.
+ *
+ * @param a The number.
+ * @param words The minimum number of 32-bit limbs.
+ * @return 1 on success, 0 if memory allocation fails.
+ */
 static int bn_wexpand(BIGNUM *a, int words) {
     int next;
     uint32_t *grown;
@@ -82,6 +99,13 @@ static int bn_wexpand(BIGNUM *a, int words) {
     return 1;
 }
 
+/**
+ * Remove the zero limbs at the top of a number.
+ *
+ * If the value becomes 0, the sign is set to positive.
+ *
+ * @param a The number to normalize.
+ */
 static void bn_fix_top(BIGNUM *a) {
     while (a->top > 0 && a->d[a->top - 1] == 0) {
         a->top--;
@@ -254,6 +278,14 @@ int BN_mask_bits(BIGNUM *a, int n) {
     return 1;
 }
 
+/**
+ * Shift the magnitude of a number to the left: r = a << n.
+ *
+ * @param r Receives the result. r can be a.
+ * @param a The number to shift.
+ * @param n The number of bits. It must be 0 or more.
+ * @return 1 on success, 0 if memory allocation fails.
+ */
 static int bn_lshift_raw(BIGNUM *r, const BIGNUM *a, int n) {
     int words;
     int bits;
@@ -323,6 +355,16 @@ int BN_rshift1(BIGNUM *r, const BIGNUM *a) {
     return 1;
 }
 
+/**
+ * Add the magnitudes of two numbers: r = |a| + |b|.
+ *
+ * The sign of the result is positive.
+ *
+ * @param r Receives the sum. r can be a or b.
+ * @param a The first number.
+ * @param b The second number.
+ * @return 1 on success, 0 if memory allocation fails.
+ */
 static int bn_uadd(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     const BIGNUM *longer = a;
     const BIGNUM *shorter = b;
@@ -352,6 +394,17 @@ static int bn_uadd(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     return 1;
 }
 
+/**
+ * Subtract the magnitudes of two numbers: r = |a| - |b|.
+ *
+ * |a| must be equal to or greater than |b|. The sign of the result is positive.
+ * If r is a or b, the function uses a temporary number.
+ *
+ * @param r Receives the difference.
+ * @param a The larger number.
+ * @param b The smaller number.
+ * @return 1 on success, 0 on failure.
+ */
 static int bn_usub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     BIGNUM *tmp;
     int i;
@@ -542,6 +595,16 @@ BN_ULONG BN_div_word(BIGNUM *a, BN_ULONG w) {
     return rem;
 }
 
+/**
+ * Multiply two numbers: r = a * b.
+ *
+ * The function uses the limb kernel that bn_dispatch_ensure selected.
+ *
+ * @param r Receives the product. r must not be a or b.
+ * @param a The first factor.
+ * @param b The second factor.
+ * @return 1 on success, 0 if memory allocation fails.
+ */
 static int bn_mul(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     int top = a->top + b->top;
     if (a->top == 0 || b->top == 0) {
@@ -558,6 +621,16 @@ static int bn_mul(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     return 1;
 }
 
+/**
+ * Find the remainder of the magnitude: r = |a| mod m.
+ *
+ * The function uses shift-and-subtract division. The result is positive.
+ *
+ * @param r Receives the remainder. r can be a.
+ * @param a The dividend.
+ * @param m The divisor. It must not be 0.
+ * @return 1 on success, 0 if m is 0 or memory allocation fails.
+ */
 static int bn_mod(BIGNUM *r, const BIGNUM *a, const BIGNUM *m) {
     BIGNUM *shifted;
     int max_shift;
@@ -597,6 +670,16 @@ static int bn_mod(BIGNUM *r, const BIGNUM *a, const BIGNUM *m) {
     return 1;
 }
 
+/**
+ * Find the non-negative remainder: r = a mod m, with 0 <= r < m.
+ *
+ * If a is negative, the result is m - (|a| mod m), or 0.
+ *
+ * @param r Receives the remainder.
+ * @param a The dividend. It can be negative.
+ * @param m The divisor. It must be positive and not 0.
+ * @return 1 on success, 0 on failure.
+ */
 static int bn_mod_abs(BIGNUM *r, const BIGNUM *a, const BIGNUM *m) {
     BIGNUM *tmp;
     int ok;
@@ -732,6 +815,14 @@ int BN_mod_inverse(BIGNUM *r, const BIGNUM *a, const BIGNUM *m) {
     return ok;
 }
 
+/**
+ * Calculate the Montgomery constant -n^-1 mod 2^32.
+ *
+ * The function uses five Newton steps. Each step doubles the number of correct bits.
+ *
+ * @param n0 The lowest limb of the modulus. It must be odd.
+ * @return The value -n0^-1 mod 2^32.
+ */
 static uint32_t mont_n0(uint32_t n0) {
     uint32_t inv = n0;
     inv *= 2u - n0 * inv;
@@ -742,6 +833,13 @@ static uint32_t mont_n0(uint32_t n0) {
     return 0u - inv;
 }
 
+/**
+ * Copy a number into a fixed-size limb array and fill the remaining limbs with 0.
+ *
+ * @param dst Receives nw limbs.
+ * @param src The number. If it is NULL, all limbs are set to 0.
+ * @param nw The number of limbs to write.
+ */
 static void mont_load(uint32_t *dst, const BIGNUM *src, int nw) {
     int i;
     for (i = 0; i < nw; i++) {
@@ -749,15 +847,39 @@ static void mont_load(uint32_t *dst, const BIGNUM *src, int nw) {
     }
 }
 
+/**
+ * Montgomery multiplication: r = a * b * R^-1 mod n, with the selected kernel.
+ *
+ * See umskt_mont_mul_scalar for the parameters.
+ */
 static void mont_mul(uint32_t *r, const uint32_t *a, const uint32_t *b, const uint32_t *n, uint32_t n0, int nw) {
     bn_dispatch_ensure();
     g_mont_mul(r, a, b, n, n0, nw);
 }
 
+/**
+ * Calculate the Montgomery conversion constant rr = R^2 mod m, where R = 2^(32 * nw).
+ *
+ * @param rr Receives the constant.
+ * @param m The modulus.
+ * @param nw The number of 32-bit limbs in m.
+ * @return 1 on success, 0 on failure.
+ */
 static int bn_to_mont_rr(BIGNUM *rr, const BIGNUM *m, int nw) {
     return BN_set_word(rr, 1) && BN_lshift(rr, rr, nw * 64) && bn_mod(rr, rr, m);
 }
 
+/**
+ * Calculate a modular power: r = base^exp mod m.
+ *
+ * The function uses left-to-right square-and-multiply in Montgomery form.
+ *
+ * @param r Receives the result.
+ * @param base The base. It can be negative or larger than m.
+ * @param exp The exponent. It must not be negative.
+ * @param m The modulus. It must be odd and have 32 limbs (1024 bits) or fewer.
+ * @return 1 on success, 0 if m is not valid or memory allocation fails.
+ */
 static int bn_mod_exp(BIGNUM *r, const BIGNUM *base, const BIGNUM *exp, const BIGNUM *m) {
     BIGNUM *reduced;
     BIGNUM *rr;
@@ -835,6 +957,16 @@ static int bn_mod_exp(BIGNUM *r, const BIGNUM *base, const BIGNUM *exp, const BI
     return 1;
 }
 
+/**
+ * Calculate the Legendre symbol of a modulo an odd prime p (Euler's criterion).
+ *
+ * The function calculates a^((p - 1) / 2) mod p.
+ *
+ * @param a The number to test.
+ * @param p The odd prime modulus.
+ * @return 1 if a is a non-zero square mod p, 0 if a mod p is 0,
+ *         -1 if a is not a square or if a failure occurs.
+ */
 static int bn_legendre_is_one(const BIGNUM *a, const BIGNUM *p) {
     BIGNUM *exp = BN_dup(p);
     BIGNUM *result = BN_new();

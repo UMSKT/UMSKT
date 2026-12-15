@@ -59,14 +59,29 @@ const char *UMSKT::getProgressLabel(void) {
     return g_progress_label;
 }
 
+/**
+ * Find if point multiplication must report progress (C linkage, used by mini_ec).
+ *
+ * @return 1 if multiplication progress is on and a callback is set, 0 if not.
+ */
 extern "C" int umskt_mul_progress_enabled(void) {
     return g_mul_progress && g_progress_fn != NULL;
 }
 
+/**
+ * Get the phase value for point multiplication progress (C linkage, used by mini_ec).
+ *
+ * @return One of the UMSKT_PROGRESS_* values.
+ */
 extern "C" int umskt_ec_progress_phase(void) {
     return g_ec_progress_phase;
 }
 
+/**
+ * Send a progress report from C code (C linkage, used by mini_ec).
+ *
+ * See UMSKT::reportProgress for the parameters.
+ */
 extern "C" void umskt_report_progress(int phase, unsigned current, unsigned total) {
     UMSKT::reportProgress(phase, current, total);
 }
