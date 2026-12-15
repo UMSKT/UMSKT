@@ -26,7 +26,7 @@ This document gives the source layout of UMSKT and the build targets.
 | `output.cpp` | Writes text to the standard output and the standard error output. |
 | `progress.cpp` | Shows the progress bar. `ProgressBar` implements the `ProgressSink` interface of libumskt. |
 | `util.cpp` | Parses numbers and reads files and the standard input. |
-| `keysfile.cpp` | Reads the BINK, product and activation data from `keys.json`. `CurveStrings` frees its strings in its destructor. `activation_load` makes the confirmation ID constants of one "Activation" entry. |
+| `keysfile.cpp` | Reads the BINK, product and activation data from `keys.json`. `CurveStrings` frees its strings in its destructor. `activation_load` makes the confirmation ID constants of one "Activation" entry. `unpack_number` decodes the packed numbers of an embedded `keys.json` that `cmake/embed_keys.cmake` packed (`UMSKT_PACK_EMBEDDED_KEYS`). |
 | `pidgen.cpp` | Generates and validates PIDGEN3 (BINK) product keys. |
 | `pidgen2.cpp` | Generates and validates PIDGEN2 keys (`--pidgen2`, and `-V` with a key of 10, 11 or 17 digits). |
 | `confirmationid.cpp` | Generates confirmation IDs. |

@@ -30,7 +30,7 @@ The test suites are:
 | `ConfIDParams` | `src/libumskt/confid/confid_math.cpp` | `ConfidParams::fromDecimal` makes the same constants as the former built-in constants, for the three product families. It refuses values that are not valid. |
 | `CliOptions` | `src/cli/options.cpp` | The defaults and each option group, `--help`, `--version` and errors. |
 | `CliUtil` | `src/cli/util.cpp` | Decimal and hexadecimal parsing and the string helpers. |
-| `CliKeysFile` | `src/cli/keysfile.cpp` | The embedded keys file, a missing keys file, `CurveStrings` after a failed load, and the three "Activation" entries for each mode. |
+| `CliKeysFile` | `src/cli/keysfile.cpp` | The embedded keys file, a missing keys file, `CurveStrings` after a failed load, the three "Activation" entries for each mode, and the decoder of packed numbers. |
 | `CliCommands` | `src/cli/commands.cpp` | The command table has one command for each mode. |
 | `CAPI`, `CAPIVersion`, `CAPIPidgen2`, `CAPIConfirmationID` | `src/libumskt/libumskt.cpp` | Version values, curve loading, known keys, generate then validate, PIDGEN2, confirmation ID constants and confirmation IDs through the C interface. |
 

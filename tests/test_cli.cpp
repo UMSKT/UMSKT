@@ -203,7 +203,7 @@ TEST(CliUtil, Strings) {
  */
 TEST(CliKeysFile, EmbeddedCurve) {
     JsonLength length = 0;
-    char *json = read_embedded(&length);
+    const char *json = read_embedded(&length);
     ASSERT_NE(json, nullptr);
     ASSERT_GT(length, 0);
 
@@ -219,7 +219,6 @@ TEST(CliKeysFile, EmbeddedCurve) {
     EXPECT_FALSE(curve.load(json, length, "ZZ"));
     EXPECT_EQ(curve.p, nullptr);
     EXPECT_EQ(curve.priv, nullptr);
-    free(json);
 }
 
 /**
@@ -229,7 +228,7 @@ TEST(CliKeysFile, EmbeddedCurve) {
  */
 TEST(CliKeysFile, EmbeddedActivation) {
     JsonLength length = 0;
-    char *json = read_embedded(&length);
+    const char *json = read_embedded(&length);
     ASSERT_NE(json, nullptr);
 
     const TestActivation *all[] = {&kActWindows, &kActOffice, &kActPlusDme};
@@ -247,7 +246,36 @@ TEST(CliKeysFile, EmbeddedActivation) {
     umskt::confid::ConfidParams params{};
     EXPECT_FALSE(activation_load(json, length, "Windows 98", params));
     EXPECT_FALSE(activation_load(json, length, nullptr, params));
-    free(json);
+}
+
+/**
+ * unpack_number changes a packed number of the embedded keys.json back to
+ * decimal. The packed texts are the output of cmake/embed_keys.cmake with
+ * PACK=ON. Text that is not valid gives NULL.
+ */
+TEST(CliKeysFile, UnpackNumber) {
+    char *p = unpack_number("~0YShd2hV'DHPch^B_L8n3vs`pE1&H^GsaoWE^H7<4)-aK7{AYX2:?9GCVuZ`G'-=f");
+    ASSERT_NE(p, nullptr);
+    EXPECT_STREQ(p, kBink2E.p);
+    free(p);
+    p = unpack_number("~0000100000");
+    ASSERT_NE(p, nullptr);
+    EXPECT_STREQ(p, "1000000000");
+    free(p);
+    p = unpack_number("~00000");
+    ASSERT_NE(p, nullptr);
+    EXPECT_STREQ(p, "0");
+    free(p);
+    EXPECT_EQ(unpack_number("~}}}}}"), nullptr);   // A group of 10^9 or more.
+    p = unpack_number("~Hdp-/");
+    ASSERT_NE(p, nullptr);
+    EXPECT_STREQ(p, "999999999"); // The largest group.
+    free(p);
+    EXPECT_EQ(unpack_number("~0000"), nullptr);    // Not a multiple of 5 digits.
+    EXPECT_EQ(unpack_number("~000\\0"), nullptr); // Not a base-87 digit.
+    EXPECT_EQ(unpack_number("~"), nullptr);
+    EXPECT_EQ(unpack_number("12345"), nullptr);
+    EXPECT_EQ(unpack_number(nullptr), nullptr);
 }
 
 /**

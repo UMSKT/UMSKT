@@ -8,6 +8,64 @@
 
 #include "cli.h"
 
+/** The base-87 digits of a packed number, by value. cmake/embed_keys.cmake has the same string. */
+static const char kPackDigits[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&'()*+,-./:<=>?^_`{|}";
+
+/**
+ * Change a packed number of the embedded keys.json back to decimal.
+ *
+ * cmake/embed_keys.cmake packs the long decimal numbers when PACK is ON:
+ * "~", then 5 base-87 digits for each group of 9 decimal digits.
+ *
+ * @param packed The packed text, with the "~".
+ * @return A new decimal string that the caller frees with free(), or NULL
+ *         if the text is not a valid packed number or memory is not available.
+ */
+char *unpack_number(const char *packed) {
+    if (!packed || packed[0] != '~') {
+        return NULL;
+    }
+    size_t count = strlen(packed + 1);
+    if (count == 0 || count % 5 != 0) {
+        return NULL;
+    }
+    char *out = (char *)malloc(count / 5 * 9 + 1);
+    if (!out) {
+        return NULL;
+    }
+    char *q = out;
+    for (const char *p = packed + 1; *p; p += 5) {
+        // 87^5 - 1 is more than 2^32 - 1, so the sum has 64 bits.
+        u64 group = 0;
+        for (int i = 0; i < 5; i++) {
+            const char *digit = strchr(kPackDigits, p[i]);
+            if (!digit || p[i] == 0) {
+                free(out);
+                return NULL;
+            }
+            group = group * 87 + (u64)(digit - kPackDigits);
+        }
+        if (group > 999999999ul) {
+            free(out);
+            return NULL;
+        }
+        u32 value = (u32)group;
+        for (int i = 8; i >= 0; i--) {
+            q[i] = (char)('0' + value % 10);
+            value /= 10;
+        }
+        q += 9;
+    }
+    *q = 0;
+    // Remove the zeros of the padding. Keep one digit.
+    char *first = out;
+    while (first[0] == '0' && first[1] != 0) {
+        first++;
+    }
+    memmove(out, first, strlen(first) + 1);
+    return out;
+}
+
 /**
  * Get a string from keys.json by its path of object keys, as a new string.
  *
@@ -31,6 +89,11 @@ static int json_path_dup(const char *json, JsonLength length, const char *const 
         value = next;
     }
     *out = json_string_dup(&value);
+    if (*out && (*out)[0] == '~') {
+        char *decimal = unpack_number(*out);
+        free(*out);
+        *out = decimal;
+    }
     return *out != NULL;
 }
 

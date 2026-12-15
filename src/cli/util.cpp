@@ -214,26 +214,21 @@ char *read_all(const char *path, JsonLength *length) {
 }
 
 /**
- * Copy the embedded keys.json into a new, terminated buffer.
+ * Get the keys.json that is in the program.
  *
- * @param length Receives the number of bytes.
- * @return New buffer that the caller frees with free(), or NULL if there is no embedded file or no
- *        memory.
+ * The function does not copy the text. On 16-bit MS-DOS the heap is only
+ * 64 KiB, and a copy would use most of it.
+ *
+ * @param length Receives the length of the text in bytes.
+ * @return The text, which is not NUL-terminated. Do not free it. NULL if
+ *         the program has no keys.json.
  */
-char *read_embedded(JsonLength *length) {
-    char *data;
-    // A 16-bit target with a 16-bit size_t cannot hold the whole file.
-    if (umskt_keys_json_size <= 0 || (unsigned long)umskt_keys_json_size >= (unsigned long)SIZE_MAX) {
+const char *read_embedded(JsonLength *length) {
+    if (umskt_keys_json_size <= 0) {
         return NULL;
     }
-    data = (char *)malloc((size_t)umskt_keys_json_size + 1);
-    if (!data) {
-        return NULL;
-    }
-    memcpy(data, umskt_keys_json, (size_t)umskt_keys_json_size);
-    data[umskt_keys_json_size] = 0;
     *length = (JsonLength)umskt_keys_json_size;
-    return data;
+    return umskt_keys_json;
 }
 
 /**

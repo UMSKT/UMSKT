@@ -226,7 +226,7 @@ int parse_int(const char *text, s32 *out);
 int parse_hex(const char *text, s32 *out);
 char *json_string_dup(const JsonSpan *value);
 char *read_all(const char *path, JsonLength *length);
-char *read_embedded(JsonLength *length);
+const char *read_embedded(JsonLength *length);
 int read_stdin(char *dst, int cap);
 
 // help.cpp: Usage text.
@@ -237,6 +237,7 @@ int parse_command_line(int argc, char *argv[], Options *options);
 
 // keysfile.cpp: Access to the BINK and product data in keys.json.
 int list_products(const char *json, JsonLength length);
+char *unpack_number(const char *packed);
 bool activation_load(const char *json, JsonLength length, const char *name, umskt::confid::ConfidParams &out);
 
 // pidgen.cpp: PIDGEN3 product key generation and validation.

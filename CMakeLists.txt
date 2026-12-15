@@ -106,10 +106,6 @@ if (UMSKT_CLANG_RETRO_DOS)
         # scratch numbers on the stack, so give the program 16 KiB.
         set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,option,stack=16384")
         message(STATUS "[UMSKT] MS-DOS 16-bit real-mode build with clang-retro (${UMSKT_DOS16_MODEL} model)")
-        if (NOT UMSKT_DOS16_MODEL STREQUAL "huge")
-            message(WARNING "[UMSKT] The ${UMSKT_DOS16_MODEL} model has a 16-bit size_t. The embedded keys.json "
-                            "(more than 64 KiB) cannot load. Use -f with a keys file smaller than 64 KiB.")
-        endif()
     else()
         message(STATUS "[UMSKT] MS-DOS i386 build with clang-retro (DOS/32A stub)")
     endif()
@@ -160,10 +156,24 @@ if (WIN32 AND NOT MSVC)
     SET(UMSKT_FREESTANDING ON)
 endif()
 
+# Pack the long numbers of the embedded keys.json (about 55 KB instead of
+# 84 KB). The 16-bit MS-DOS build needs it: the text must be smaller than
+# 64 KiB. The MS-DOS builds use it by default.
+if (UMSKT_CLANG_RETRO_DOS)
+    set(UMSKT_PACK_KEYS_DEFAULT ON)
+else()
+    set(UMSKT_PACK_KEYS_DEFAULT OFF)
+endif()
+option(UMSKT_PACK_EMBEDDED_KEYS "Pack the decimal numbers of the embedded keys.json" ${UMSKT_PACK_KEYS_DEFAULT})
+if (UMSKT_CLANG_RETRO_DOS16 AND NOT UMSKT_DOS16_MODEL MATCHES "^huge" AND NOT UMSKT_PACK_EMBEDDED_KEYS)
+    message(WARNING "[UMSKT] The ${UMSKT_DOS16_MODEL} model has a 16-bit size_t. Without "
+                    "UMSKT_PACK_EMBEDDED_KEYS the embedded keys.json (more than 64 KiB) cannot load.")
+endif()
+
 set(UMSKT_KEYS_EMBED "${CMAKE_BINARY_DIR}/keys_embed.cpp")
 add_custom_command(
     OUTPUT "${UMSKT_KEYS_EMBED}"
-    COMMAND ${CMAKE_COMMAND} -DINPUT=${CMAKE_SOURCE_DIR}/keys.json -DOUTPUT=${UMSKT_KEYS_EMBED} -P ${CMAKE_SOURCE_DIR}/cmake/embed_keys.cmake
+    COMMAND ${CMAKE_COMMAND} -DINPUT=${CMAKE_SOURCE_DIR}/keys.json -DOUTPUT=${UMSKT_KEYS_EMBED} -DPACK=${UMSKT_PACK_EMBEDDED_KEYS} -P ${CMAKE_SOURCE_DIR}/cmake/embed_keys.cmake
     DEPENDS "${CMAKE_SOURCE_DIR}/keys.json" "${CMAKE_SOURCE_DIR}/cmake/embed_keys.cmake"
     VERBATIM
 )

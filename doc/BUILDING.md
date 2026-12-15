@@ -147,7 +147,7 @@ cmake -S . -B build-dos16 -DCMAKE_BUILD_TYPE=Release \
 cmake --build build-dos16 --parallel
 ```
 
-* The build uses the huge memory model. The embedded `keys.json` is larger than 64 KiB, and only the huge model has a 32-bit `size_t`. To use the large model, set `-DUMSKT_DOS16_MODEL=large` and give a keys file smaller than 64 KiB with `-f`. The large program is about 15% faster.
+* The build uses the large memory model. In this model an object must be smaller than 64 KiB. The MS-DOS builds pack the long numbers of the embedded `keys.json` (`UMSKT_PACK_EMBEDDED_KEYS`, about 55 KB instead of 84 KB), so it fits. A keys file that `-f` loads must also be smaller than 64 KiB. To load a larger file, set `-DUMSKT_DOS16_MODEL=huge`. The huge program is about 15% slower and larger.
 * The program is slow on old processors. A BINK1998 key takes about 700 million instructions, a validation or a confirmation ID about 100 million.
 * The GoogleTest tests do not run on this target. Use DOSBox, as for the 32-bit program.
 

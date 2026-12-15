@@ -17,7 +17,8 @@
  */
 int main(int argc, char *argv[]) {
     Options options;
-    char *json = NULL;
+    const char *json = NULL;
+    char *owned = NULL; // The text of a keys file from -f. The embedded text is not freed.
     JsonLength length = 0;
     int status;
     s32 bink_id = 0;
@@ -49,7 +50,8 @@ int main(int argc, char *argv[]) {
     if (options.keysFilename[0] == 0) {
         json = read_embedded(&length);
     } else {
-        json = read_all(options.keysFilename, &length);
+        owned = read_all(options.keysFilename, &length);
+        json = owned;
         if (!json) {
             outf("ERROR: File %s does not exist\n", options.keysFilename);
             return 2;
@@ -68,13 +70,13 @@ int main(int argc, char *argv[]) {
     }
     if (options.list) {
         status = list_products(json, length);
-        free(json);
+        free(owned);
         return status;
     }
     parse_hex(options.binkid, &bink_id);
     if (bink_id >= 0xFE) {
         out_text("ERROR: Terminal Services BINKs (FE and FF) are unsupported at this time\n");
-        free(json);
+        free(owned);
         return 1;
     }
     if (bink_id >= 0x40 && options.applicationMode != MODE_CONFIRMATION_ID) {
@@ -82,27 +84,27 @@ int main(int argc, char *argv[]) {
     }
     if (options.channelID > 999) {
         out_text("ERROR: refusing to create a key with a Channel ID greater than 999\n");
-        free(json);
+        free(owned);
         return 1;
     }
     if (options.serialMin > 999999 || options.serialMin < 0 || options.serialMax < 0 || options.serialMax > 999999) {
         out_text("ERROR: refusing to create a key with a Serial not between 000000 and 999999\n");
-        free(json);
+        free(owned);
         return 1;
     }
     if (options.serialMin > options.serialMax) {
         out_text("ERROR: serial minimum cannot be greater than serial maximum\n");
-        free(json);
+        free(owned);
         return 1;
     }
     // The BINK ID can change the mode: find the command again.
     command = find_command(options.applicationMode);
     if (!command) {
         out_text("ERROR: unknown operation\n");
-        free(json);
+        free(owned);
         return 1;
     }
     status = command->run(&options, json, length);
-    free(json);
+    free(owned);
     return status;
 }
