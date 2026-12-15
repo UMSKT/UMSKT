@@ -15,7 +15,7 @@ LLVM (clang) is the first-party compiler of UMSKT. The CI workflows build each t
 | Windows x64 (XP x64, Server 2003 x64 and later) | clang-retro, sysroot `win-vista-x64` | Same as Windows x86 | `cmake/toolchains/clang-retro-win-x64.cmake` |
 | Windows ARM64 | clang-cl (Visual Studio ClangCL toolset) | Windows | None |
 | MS-DOS (i386, DOS/32A stub) | clang-retro, sysroot `i386-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos32.cmake` |
-| MS-DOS (8086 real mode, experimental) | clang-retro, sysroot `i8086-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos16.cmake` |
+| MS-DOS (8086 real mode) | clang-retro, sysroot `i8086-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos16.cmake` |
 | Emscripten | emsdk | All | The emsdk toolchain file |
 
 The Windows x86 and x64 programs are freestanding. They use the C runtime in `src/windows/crt_win32.cpp` and import only `kernel32.dll`. The sysroot gives only the headers and the `kernel32` import library.
@@ -149,7 +149,7 @@ cmake --build build-dos16 --parallel
 
 * The build uses the large memory model. In this model an object must be smaller than 64 KiB. The MS-DOS builds pack the long numbers of the embedded `keys.json` (`UMSKT_PACK_EMBEDDED_KEYS`, about 55 KB instead of 84 KB), so it fits. A keys file that `-f` loads must also be smaller than 64 KiB. To load a larger file, set `-DUMSKT_DOS16_MODEL=huge`. The huge program is about 15% slower and larger.
 * The program is slow on old processors. A BINK1998 key takes about 700 million instructions, a validation or a confirmation ID about 100 million.
-* The GoogleTest tests do not run on this target. Use DOSBox, as for the 32-bit program.
+* The GoogleTest tests do not run on this target. The DOS workflow (`.github/workflows/dos.yml`) builds the program and runs the same DOSBox check as for the 32-bit program. Releases have it as `UMSKT-DOS-8086.zip`.
 
 ## Docker
 
