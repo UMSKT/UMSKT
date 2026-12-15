@@ -110,13 +110,10 @@ void BN_KERNEL_FN(umskt_bn_mul_limbs)(uint32_t *r, const uint32_t *a, int an, co
     for (i = 0; i < an; i++) {
         uint32_t carry = 0;
         for (j = 0; j < bn; j++) {
-            union {
-                uint64_t v;
-                uint32_t p[2];
-            } acc;
-            acc.v = (uint64_t)a[i] * b[j] + r[i + j] + carry;
-            r[i + j] = acc.p[0];
-            carry = acc.p[1];
+            // Shifts, not a union, so that the code is correct on big-endian processors.
+            uint64_t acc = (uint64_t)a[i] * b[j] + r[i + j] + carry;
+            r[i + j] = (uint32_t)acc;
+            carry = (uint32_t)(acc >> 32);
         }
         r[i + bn] = carry;
     }

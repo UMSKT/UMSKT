@@ -110,14 +110,9 @@ static QWORD intermediateSignature(DWORD pData, DWORD pHash, DWORD pAuthInfo) {
          msgBuffer[11]{};
 
     msgBuffer[0x00] = 0x5D;
-    msgBuffer[0x01] = (pData & 0x00FF);
-    msgBuffer[0x02] = (pData & 0xFF00) >> 8;
-    msgBuffer[0x03] = (pHash & 0x000000FF);
-    msgBuffer[0x04] = (pHash & 0x0000FF00) >> 8;
-    msgBuffer[0x05] = (pHash & 0x00FF0000) >> 16;
-    msgBuffer[0x06] = (pHash & 0xFF000000) >> 24;
-    msgBuffer[0x07] = (pAuthInfo & 0x00FF);
-    msgBuffer[0x08] = (pAuthInfo & 0xFF00) >> 8;
+    umskt::storeLE16(&msgBuffer[0x01], (WORD)pData);
+    umskt::storeLE32(&msgBuffer[0x03], pHash);
+    umskt::storeLE16(&msgBuffer[0x07], (WORD)pAuthInfo);
     msgBuffer[0x09] = 0x00;
     msgBuffer[0x0A] = 0x00;
 
@@ -141,8 +136,7 @@ static void hashPoint(DWORD pData, const umskt::BigNum &x, const umskt::BigNum &
     BYTE msgBuffer[SHA_MSG_LENGTH_2003]{};
 
     msgBuffer[0x00] = 0x79;
-    msgBuffer[0x01] = (pData & 0x00FF);
-    msgBuffer[0x02] = (pData & 0xFF00) >> 8;
+    umskt::storeLE16(&msgBuffer[0x01], (WORD)pData);
     x.toBytesLE(&msgBuffer[3], FIELD_BYTES_2003);
     y.toBytesLE(&msgBuffer[3 + FIELD_BYTES_2003], FIELD_BYTES_2003);
 
@@ -178,7 +172,7 @@ bool PIDGEN3::BINK2002::Verify(
     BOOL  pUpgrade;
 
     // Convert Base24 CD-key to bytecode.
-    unbase24((BYTE *)bKey, cdKey);
+    unbase24(bKey, cdKey);
 
     // Extract product key segments from bytecode.
     Unpack(bKey, pUpgrade, pChannelID, pHash, pSignature, pAuthInfo);
@@ -203,8 +197,8 @@ bool PIDGEN3::BINK2002::Verify(
      *
      */
 
-    umskt::BigNum e = umskt::BigNum::fromBytesLE((BYTE *)&iSignature, sizeof(iSignature)),
-                  s = umskt::BigNum::fromBytesLE((BYTE *)&pSignature, sizeof(pSignature)),
+    umskt::BigNum e = umskt::BigNum::fromUint64(iSignature),
+                  s = umskt::BigNum::fromUint64(pSignature),
                   x, y;
 
     umskt::EcPoint p(curve.curve), t(curve.curve);
@@ -332,7 +326,7 @@ bool PIDGEN3::BINK2002::Generate(
 
         // e = SHA1(5D || Channel ID || Hash || AuthInfo || 00 00)
         QWORD iSignature = intermediateSignature(pData, pHash, pAuthInfo);
-        e = umskt::BigNum::fromBytesLE((BYTE *)&iSignature, sizeof(iSignature));
+        e = umskt::BigNum::fromUint64(iSignature);
 
         /*
          *
@@ -426,6 +420,6 @@ bool PIDGEN3::BINK2002::Generate(
     // overlap with the AuthInfo segment next to it.
 
     // Convert bytecode to Base24 CD-key.
-    base24(pKey, (BYTE *)pRaw);
+    base24(pKey, pRaw);
     return pSignature <= BITMASK(62) && !noSquare && serialInRange;
 }

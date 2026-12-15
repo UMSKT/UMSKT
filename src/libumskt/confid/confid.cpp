@@ -71,24 +71,23 @@ QWORD ConfirmationID::residue_sub(QWORD x, QWORD y)
 	return z;
 }
 
-#if defined(__x86_64__) || defined(_M_AMD64) || defined(__aarch64__) || (defined(__arm64__) && defined(__APPLE__)) || (defined(__riscv) && (__SIZEOF_POINTER__ == 8))
-#ifdef __GNUC__
+#if defined(__SIZEOF_INT128__)
 inline QWORD ConfirmationID::__umul128(QWORD a, QWORD b, QWORD* hi)
 {
     OWORD r = (OWORD)a * (OWORD)b;
     *hi = r >> 64;
     return (QWORD) r;
 }
-#else
+#elif defined(_MSC_VER) && (defined(_M_AMD64) || defined(_M_X64))
 #define __umul128 _umul128
-#endif
-#elif defined(_M_ARM64) // Microsoft implementation of ARM64
+#elif defined(_MSC_VER) && defined(_M_ARM64) // Microsoft implementation of ARM64
 inline QWORD ConfirmationID::__umul128(QWORD a, QWORD b, QWORD* hi)
 {
     *hi = __umulh(a, b);
     return a * b;
 }
-#elif defined(__i386__) || defined(_M_IX86) || defined(__arm__) || defined(__EMSCRIPTEN__) || defined(_M_ARM)
+#else
+// Portable version for 32-bit and other processors (i386, ARM, PowerPC, 68k, Emscripten).
 inline QWORD ConfirmationID::__umul128(QWORD multiplier, QWORD multiplicand, QWORD *product_hi) {
     // multiplier   = ab = a * 2^32 + b
     // multiplicand = cd = c * 2^32 + d
@@ -98,9 +97,7 @@ inline QWORD ConfirmationID::__umul128(QWORD multiplier, QWORD multiplicand, QWO
     QWORD c = multiplicand >> 32;
     QWORD d = multiplicand & 0xFFFFFFFF;
 
-    //QWORD ac = a * c;
     QWORD ad = a * d;
-    //QWORD bc = b * c;
     QWORD bd = b * d;
 
     QWORD adbc = ad + (b * c);
@@ -113,8 +110,6 @@ inline QWORD ConfirmationID::__umul128(QWORD multiplier, QWORD multiplicand, QWO
 
     return product_lo;
 }
-#else
-#error Unknown architecture detected - please edit confid.cpp to tailor __umul128() your architecture
 #endif
 
 QWORD ConfirmationID::ui128_quotient_mod(QWORD lo, QWORD hi)
@@ -649,7 +644,7 @@ void ConfirmationID::sha1_single_block(unsigned char input[64], unsigned char ou
 	unsigned w[80];
 	size_t i;
 	for (i = 0; i < 16; i++)
-		w[i] = input[4*i] << 24 | input[4*i+1] << 16 | input[4*i+2] << 8 | input[4*i+3];
+		w[i] = umskt::loadBE32(input + 4 * i);
 	for (i = 16; i < 80; i++)
 		w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
 	for (i = 0; i < 20; i++) {
@@ -689,11 +684,11 @@ void ConfirmationID::sha1_single_block(unsigned char input[64], unsigned char ou
 	c += 0x98BADCFE;
 	d += 0x10325476;
 	e += 0xC3D2E1F0;
-	output[0] = a >> 24; output[1] = a >> 16; output[2] = a >> 8; output[3] = a;
-	output[4] = b >> 24; output[5] = b >> 16; output[6] = b >> 8; output[7] = b;
-	output[8] = c >> 24; output[9] = c >> 16; output[10] = c >> 8; output[11] = c;
-	output[12] = d >> 24; output[13] = d >> 16; output[14] = d >> 8; output[15] = d;
-	output[16] = e >> 24; output[17] = e >> 16; output[18] = e >> 8; output[19] = e;
+	umskt::storeBE32(output, a);
+	umskt::storeBE32(output + 4, b);
+	umskt::storeBE32(output + 8, c);
+	umskt::storeBE32(output + 12, d);
+	umskt::storeBE32(output + 16, e);
 }
 
 void ConfirmationID::decode_iid_new_version(unsigned char* iid, unsigned char* hwid, int* version)
@@ -701,12 +696,11 @@ void ConfirmationID::decode_iid_new_version(unsigned char* iid, unsigned char* h
     DWORD buffer[5];
     int i;
     for (i = 0; i < 5; i++)
-        memcpy(&buffer[i], (iid + (4 * i)), 4);
+        buffer[i] = umskt::loadLE32(iid + (4 * i));
     DWORD v1 = (buffer[3] & 0xFFFFFFF8) | 2;
     DWORD v2 = ((buffer[3] & 7) << 29) | (buffer[2] >> 3);
     QWORD hardwareIDVal = ((QWORD)v1 << 32) | v2;
-    for (i = 0; i < 8; ++i)
-        hwid[i] = (hardwareIDVal >> (8 * i)) & 0xFF;
+    umskt::storeLE64(hwid, hardwareIDVal);
     *version = buffer[0] & 7;
 }
 
@@ -955,19 +949,23 @@ int ConfirmationID::Generate(const char* installation_id_str, char confirmation_
 	if (activationMode == 5 && installation_id[19] != 0xB)
 		return ERR_UNKNOWN_VERSION;
 
-#pragma pack(push, 1)
+	// Fields of the decoded installation ID, read in little-endian byte order:
+	// bytes 0-7 hardware ID, 8-15 product ID (low), 16 product ID (high),
+	// 17-18 key SHA-1 bits.
 	struct {
 		QWORD HardwareID;
 		QWORD ProductIDLow;
 		unsigned char ProductIDHigh;
 		unsigned short KeySHA1;
 	} parsed;
-#pragma pack(pop)
 	switch (activationMode) {
 		case 0:
 		case 1:
 		case 4:
-			memcpy(&parsed, installation_id, sizeof(parsed));
+			parsed.HardwareID = umskt::loadLE64(installation_id);
+			parsed.ProductIDLow = umskt::loadLE64(installation_id + 8);
+			parsed.ProductIDHigh = installation_id[16];
+			parsed.KeySHA1 = umskt::loadLE16(installation_id + 17);
 			productID[0] = parsed.ProductIDLow & ((1 << 17) - 1);
 			productID[1] = (parsed.ProductIDLow >> 17) & ((1 << 10) - 1);
 			productID[2] = (parsed.ProductIDLow >> 27) & ((1 << 24) - 1);
@@ -991,7 +989,10 @@ int ConfirmationID::Generate(const char* installation_id_str, char confirmation_
 
 			break;
 		case 5:
-			memcpy(&parsed, installation_id, sizeof(parsed));
+			parsed.HardwareID = umskt::loadLE64(installation_id);
+			parsed.ProductIDLow = umskt::loadLE64(installation_id + 8);
+			parsed.ProductIDHigh = installation_id[16];
+			parsed.KeySHA1 = umskt::loadLE16(installation_id + 17);
 			productID[0] = parsed.ProductIDLow & ((1 << 17) - 1);
 			productID[1] = (parsed.ProductIDLow >> 17) & ((1 << 10) - 1);
 			productID[2] = (parsed.KeySHA1 << 8) | parsed.ProductIDHigh;
@@ -1012,7 +1013,7 @@ int ConfirmationID::Generate(const char* installation_id_str, char confirmation_
 				        break;
 			    }
 			}
-			memcpy(&parsed, hardwareID, 8);
+			parsed.HardwareID = umskt::loadLE64(hardwareID);
 			{
 				char channelid[8];
 				productID[0] = dec_at(productid, 0, 5);
@@ -1032,22 +1033,20 @@ int ConfirmationID::Generate(const char* installation_id_str, char confirmation_
 	// fmt::print("ProductID: {}-{}-{}-{} \n", productID[0], productID[1], productID[2], productID[3]);
 	
 	unsigned char keybuf[16];
-	memcpy(keybuf, &parsed.HardwareID, 8);
+	umskt::storeLE64(keybuf, parsed.HardwareID);
 	QWORD productIdMixed = (QWORD)productID[0] << 41 | (QWORD)productID[1] << 58 | (QWORD)productID[2] << 17 | productID[3];
-	memcpy(keybuf + 8, &productIdMixed, 8);
+	umskt::storeLE64(keybuf + 8, productIdMixed);
 
 	TDivisor d;
 	unsigned char attempt;
 	for (attempt = 0; attempt <= 0x80; attempt++) {
-		union {
-			unsigned char buffer[14];
-			struct {
-				QWORD lo;
-				QWORD hi;
-			};
+		// 14 bytes are mixed. lo and hi are read from them in little-endian order.
+		struct {
+			unsigned char buffer[16];
+			QWORD lo;
+			QWORD hi;
 		} u;
-		u.lo = 0;
-		u.hi = 0;
+		memset(u.buffer, 0, sizeof(u.buffer));
 		switch (activationMode) {
 			case 0:
 			case 1:
@@ -1060,6 +1059,8 @@ int ConfirmationID::Generate(const char* installation_id_str, char confirmation_
 				u.buffer[6] = attempt;
 		}
 		Mix(u.buffer, 14, keybuf, 16);
+		u.lo = umskt::loadLE64(u.buffer);
+		u.hi = umskt::loadLE64(u.buffer + 8);
 		QWORD x2 = ui128_quotient_mod(u.lo, u.hi);
 		QWORD x1 = u.lo - x2 * MOD;
 		x2++;
@@ -1083,13 +1084,11 @@ int ConfirmationID::Generate(const char* installation_id_str, char confirmation_
 		case 5:
 			divisor_mul128(&d, 0x7C4254C43A5D1181, 0x01C61212ECE610, &d);
 	}
-	union {
-		struct {
-			QWORD encoded_lo, encoded_hi;
-		};
-		struct {
-			uint32_t encoded[4];
-		};
+	// The 128-bit result. encoded[] holds its 32-bit parts, least significant
+	// first; it is filled from encoded_lo and encoded_hi with shifts below.
+	struct {
+		QWORD encoded_lo, encoded_hi;
+		uint32_t encoded[4];
 	} e;
 	if (d.u[0] == BAD) {
 		// we can not get the zero divisor, actually...
@@ -1131,6 +1130,10 @@ int ConfirmationID::Generate(const char* installation_id_str, char confirmation_
 			e.encoded_hi += (e.encoded_lo < x2a);
 		}
 	}
+	e.encoded[0] = (uint32_t)e.encoded_lo;
+	e.encoded[1] = (uint32_t)(e.encoded_lo >> 32);
+	e.encoded[2] = (uint32_t)e.encoded_hi;
+	e.encoded[3] = (uint32_t)(e.encoded_hi >> 32);
 	unsigned char decimal[35];
 	for (i = 0; i < 35; i++) {
 		unsigned c = e.encoded[3] % 10;

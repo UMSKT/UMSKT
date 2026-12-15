@@ -72,3 +72,23 @@ void PIDGEN3::base24(char *cdKey, BYTE *byteSeq) {
     for (int i = 24; i >= 0; i--)
         cdKey[i] = pKeyCharset[z.divWord(24)];
 }
+
+/**
+ * Convert a Base24 product key to the raw key value (two 64-bit words).
+ */
+void PIDGEN3::unbase24(QWORD (&raw)[2], const char *cdKey) {
+    BYTE byteSeq[16];
+    unbase24(byteSeq, cdKey);
+    raw[0] = umskt::loadLE64(byteSeq);
+    raw[1] = umskt::loadLE64(byteSeq + 8);
+}
+
+/**
+ * Convert a raw key value (two 64-bit words) to a Base24 product key.
+ */
+void PIDGEN3::base24(char *cdKey, const QWORD (&raw)[2]) {
+    BYTE byteSeq[16];
+    umskt::storeLE64(byteSeq, raw[0]);
+    umskt::storeLE64(byteSeq + 8, raw[1]);
+    base24(cdKey, byteSeq);
+}

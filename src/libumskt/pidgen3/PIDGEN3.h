@@ -71,13 +71,26 @@ public:
         umskt::BigNum privateKey;
     };
 
-    // util.cpp
-    static void endian(BYTE *data, int length);
-
     // key.cpp
     static constexpr char pKeyCharset[] = "BCDFGHJKMPQRTVWXY2346789";
     static void unbase24(BYTE *byteSeq, const char *cdKey);
     static void base24(char *cdKey, BYTE *byteSeq);
+
+    /**
+     * Convert a Base24 product key to the raw key value.
+     *
+     * @param raw Receives the value: raw[0] is the low 64 bits, raw[1] the high 64 bits.
+     * @param cdKey Product key. Dashes are ignored.
+     */
+    static void unbase24(QWORD (&raw)[2], const char *cdKey);
+
+    /**
+     * Convert a raw key value to a Base24 product key.
+     *
+     * @param cdKey Receives 25 key characters and a terminator.
+     * @param raw The value: raw[0] is the low 64 bits, raw[1] the high 64 bits.
+     */
+    static void base24(char *cdKey, const QWORD (&raw)[2]);
 };
 
 #endif //UMSKT_PIDGEN3_H

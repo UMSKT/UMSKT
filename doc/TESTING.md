@@ -84,6 +84,23 @@ You cannot build the tests for the freestanding Windows, MS-DOS, FreeBSD (clang-
 
 A test program returns 0 if all tests pass, and 1 if a test fails.
 
+## Big-endian test run
+
+The tests also run on 32-bit PowerPC, a big-endian processor, in qemu. This finds byte-order errors. The Linux workflow does this in the `big-endian` job.
+
+1. Install the tools (Ubuntu): `clang`, `g++-powerpc-linux-gnu` and `qemu-user`. On Ubuntu, `g++-powerpc-linux-gnu` and `gcc-multilib` cannot be installed together.
+2. Configure, build and run:
+
+   ```sh
+   cmake -S . -B build-ppc -DCMAKE_BUILD_TYPE=Release \
+     -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-powerpc-qemu.cmake \
+     -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
+   cmake --build build-ppc --parallel
+   ctest --test-dir build-ppc --output-on-failure
+   ```
+
+CTest runs each test program in `qemu-ppc`.
+
 ## Add a test case
 
 1. Open the applicable file in `tests/`, or make a new file and add it to the applicable program in `tests/CMakeLists.txt`.

@@ -123,6 +123,15 @@ BigNum BigNum::fromBytesLE(const uint8_t *bytes, int length) {
 }
 
 /**
+ * Make a number from a 64-bit unsigned integer.
+ */
+BigNum BigNum::fromUint64(uint64_t value) {
+    uint8_t bytes[8];
+    storeLE64(bytes, value);
+    return fromBytesLE(bytes, (int)sizeof(bytes));
+}
+
+/**
  * Make a random number from the random source of UMSKT.
  */
 BigNum BigNum::random(int bits) {
@@ -220,16 +229,11 @@ bool BigNum::toDecimal(char *out, size_t size) const {
  */
 uint64_t BigNum::low64() const {
     uint8_t bytes[8];
-    uint64_t value = 0;
-    int i;
     BigNum low(*this);
     if (!low.maskBits(64) || !low.toBytesLE(bytes, (int)sizeof(bytes))) {
         return 0;
     }
-    for (i = 7; i >= 0; i--) {
-        value = (value << 8) | bytes[i];
-    }
-    return value;
+    return loadLE64(bytes);
 }
 
 /**

@@ -109,3 +109,28 @@ jobs:
       with:
         name: UMSKT-Linux-${{ matrix.arch }}-static
         path: build/actions_upload
+
+  # Big-endian check: the unit tests on 32-bit PowerPC in qemu-ppc. Byte-order
+  # errors show here before they get to the classic Mac OS and Mac OS X
+  # (PowerPC) builds. This job makes no release artifact.
+  big-endian:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Source Tree
+      uses: actions/checkout@v7
+
+    - name: Install Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang cmake g++-powerpc-linux-gnu qemu-user
+
+    - name: Configure and build UMSKT for PowerPC
+      run: |
+        cmake -S . -B build-ppc -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-powerpc-qemu.cmake \
+          -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
+        cmake --build build-ppc --parallel
+        file build-ppc/umskt
+
+    - name: Run the unit tests in qemu-ppc
+      run: ctest --test-dir build-ppc --output-on-failure

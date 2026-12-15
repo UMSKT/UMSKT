@@ -103,7 +103,7 @@ static DWORD hashPoint(DWORD pData, const umskt::BigNum &x, const umskt::BigNum 
     BYTE msgDigest[SHA_DIGEST_LENGTH]{},
          msgBuffer[SHA_MSG_LENGTH_XP]{};
 
-    memcpy(&msgBuffer[0], &pData, 4);
+    umskt::storeLE32(&msgBuffer[0], pData);
     x.toBytesLE(&msgBuffer[4], FIELD_BYTES);
     y.toBytesLE(&msgBuffer[4 + FIELD_BYTES], FIELD_BYTES);
 
@@ -131,7 +131,7 @@ bool PIDGEN3::BINK1998::Verify(
     BOOL  pUpgrade;
 
     // Convert Base24 CD-key to bytecode.
-    PIDGEN3::unbase24((BYTE *)pRaw, pKey);
+    PIDGEN3::unbase24(pRaw, pKey);
 
     // Extract RPK, hash and signature from bytecode.
     Unpack(pRaw, pUpgrade, pSerial, pHash, pSignature);
@@ -160,8 +160,8 @@ bool PIDGEN3::BINK1998::Verify(
      *
      */
 
-    umskt::BigNum e = umskt::BigNum::fromBytesLE((BYTE *)&pHash, sizeof(pHash)),
-                  s = umskt::BigNum::fromBytesLE((BYTE *)&pSignature, sizeof(pSignature)),
+    umskt::BigNum e = umskt::BigNum::fromUint64(pHash),
+                  s = umskt::BigNum::fromUint64(pSignature),
                   x, y;
 
     umskt::EcPoint t(curve.curve), p(curve.curve);
@@ -293,6 +293,6 @@ bool PIDGEN3::BINK1998::Generate(
     // make the CD-key longer than 25 characters.
 
     // Convert bytecode to Base24 CD-key.
-    base24(pKey, (BYTE *)pRaw);
+    base24(pKey, pRaw);
     return pSignature <= BITMASK(55);
 }

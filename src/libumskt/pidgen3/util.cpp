@@ -23,20 +23,6 @@
 #include "PIDGEN3.h"
 
 /**
- * Reverse the byte order of a buffer.
- *
- * @param data The buffer.
- * @param length Number of bytes.
- */
-void PIDGEN3::endian(BYTE *data, int length) {
-    for (int i = 0; i < length / 2; i++) {
-        BYTE temp = data[i];
-        data[i] = data[length - i - 1];
-        data[length - i - 1] = temp;
-    }
-}
-
-/**
  * Load the curve parameters of a BINK from decimal strings.
  */
 bool PIDGEN3::Curve::load(const char *p, const char *a, const char *b,

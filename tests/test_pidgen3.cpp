@@ -150,7 +150,7 @@ TEST(BINK1998, GenerateRoundTrip) {
         BOOL upgrade = 0;
         DWORD serial = 0, hash = 0;
         QWORD sig = 0;
-        PIDGEN3::unbase24((BYTE *)raw, key);
+        PIDGEN3::unbase24(raw, key);
         PIDGEN3::BINK1998::Unpack(raw, upgrade, serial, hash, sig);
         EXPECT_TRUE(serial == wantSerial);
         EXPECT_TRUE(upgrade == wantUpgrade);
@@ -223,7 +223,7 @@ TEST(BINK2002, GenerateRoundTrip) {
         BOOL upgrade = 0;
         DWORD channel = 0, hash = 0, auth = 0;
         QWORD sig = 0;
-        PIDGEN3::unbase24((BYTE *)raw, key);
+        PIDGEN3::unbase24(raw, key);
         PIDGEN3::BINK2002::Unpack(raw, upgrade, channel, hash, sig, auth);
         EXPECT_TRUE(channel == wantChannel);
         EXPECT_TRUE(auth == wantAuth);

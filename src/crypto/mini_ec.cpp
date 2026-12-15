@@ -8,6 +8,7 @@
  */
 
 #include "mini_openssl.h"
+#include "../byteorder.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -592,7 +593,7 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
         uint32_t w[80];
         uint32_t a, b, c, e, f, temp;
         for (i = 0; i < 16; i++) {
-            w[i] = ((uint32_t)block[i * 4] << 24) | ((uint32_t)block[i * 4 + 1] << 16) | ((uint32_t)block[i * 4 + 2] << 8) | (uint32_t)block[i * 4 + 3];
+            w[i] = umskt::loadBE32(block + i * 4);
         }
         for (i = 16; i < 80; i++) {
             uint32_t x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
@@ -633,19 +634,13 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
         h4 += f;
         memset(block, 0, sizeof(block));
     }
-    block[56] = (unsigned char)((bit_len_hi >> 24) & 0xFF);
-    block[57] = (unsigned char)((bit_len_hi >> 16) & 0xFF);
-    block[58] = (unsigned char)((bit_len_hi >> 8) & 0xFF);
-    block[59] = (unsigned char)(bit_len_hi & 0xFF);
-    block[60] = (unsigned char)((bit_len_lo >> 24) & 0xFF);
-    block[61] = (unsigned char)((bit_len_lo >> 16) & 0xFF);
-    block[62] = (unsigned char)((bit_len_lo >> 8) & 0xFF);
-    block[63] = (unsigned char)(bit_len_lo & 0xFF);
+    umskt::storeBE32(block + 56, (uint32_t)bit_len_hi);
+    umskt::storeBE32(block + 60, (uint32_t)bit_len_lo);
     {
         uint32_t w[80];
         uint32_t a, b, c, e, f, temp;
         for (i = 0; i < 16; i++) {
-            w[i] = ((uint32_t)block[i * 4] << 24) | ((uint32_t)block[i * 4 + 1] << 16) | ((uint32_t)block[i * 4 + 2] << 8) | (uint32_t)block[i * 4 + 3];
+            w[i] = umskt::loadBE32(block + i * 4);
         }
         for (i = 16; i < 80; i++) {
             uint32_t x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
@@ -685,25 +680,10 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
         h3 += e;
         h4 += f;
     }
-    md[0] = (unsigned char)(h0 >> 24);
-    md[1] = (unsigned char)(h0 >> 16);
-    md[2] = (unsigned char)(h0 >> 8);
-    md[3] = (unsigned char)h0;
-    md[4] = (unsigned char)(h1 >> 24);
-    md[5] = (unsigned char)(h1 >> 16);
-    md[6] = (unsigned char)(h1 >> 8);
-    md[7] = (unsigned char)h1;
-    md[8] = (unsigned char)(h2 >> 24);
-    md[9] = (unsigned char)(h2 >> 16);
-    md[10] = (unsigned char)(h2 >> 8);
-    md[11] = (unsigned char)h2;
-    md[12] = (unsigned char)(h3 >> 24);
-    md[13] = (unsigned char)(h3 >> 16);
-    md[14] = (unsigned char)(h3 >> 8);
-    md[15] = (unsigned char)h3;
-    md[16] = (unsigned char)(h4 >> 24);
-    md[17] = (unsigned char)(h4 >> 16);
-    md[18] = (unsigned char)(h4 >> 8);
-    md[19] = (unsigned char)h4;
+    umskt::storeBE32(md, h0);
+    umskt::storeBE32(md + 4, h1);
+    umskt::storeBE32(md + 8, h2);
+    umskt::storeBE32(md + 12, h3);
+    umskt::storeBE32(md + 16, h4);
     return md;
 }

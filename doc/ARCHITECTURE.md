@@ -30,6 +30,24 @@ This document gives the source layout of UMSKT and the build targets.
 | `pidgen2.cpp` | Generates and validates PIDGEN2 keys (`--pidgen2`, and `-V` with a key of 10, 11 or 17 digits). |
 | `confirmationid.cpp` | Generates confirmation IDs. |
 
+## Byte order
+
+UMSKT runs on little-endian processors (x86, ARM) and on big-endian processors (PowerPC, 68k). All conversions between bytes and integers are in one file, `src/byteorder.h`:
+
+| Function | Operation |
+| --- | --- |
+| `umskt::loadLE16`, `loadLE32`, `loadLE64` | Read a little-endian integer from bytes. |
+| `umskt::storeLE16`, `storeLE32`, `storeLE64` | Write an integer as little-endian bytes. |
+| `umskt::loadBE32`, `storeBE32` | Read and write the big-endian words of SHA-1. |
+
+Product keys, installation IDs, confirmation ID data and hash messages use little-endian byte order. Obey these rules:
+
+* Do not copy an integer to bytes, or bytes to an integer, with `memcpy`, a pointer cast or a `union`. Use the functions in `byteorder.h`.
+* To make a `umskt::BigNum` from an integer, use `BigNum::fromUint64`. To get the low 64 bits, use `BigNum::low64`.
+* To convert a product key to its two 64-bit words, use `PIDGEN3::unbase24(QWORD (&)[2], ...)` and `PIDGEN3::base24(..., const QWORD (&)[2])`.
+
+The `big-endian` job of the Linux workflow runs the unit tests on PowerPC in qemu. Refer to [TESTING.md](TESTING.md).
+
 ## Crypto class model
 
 libumskt uses the classes of `src/crypto/crypto.h` in namespace `umskt`. They wrap the C functions of `mini_openssl.h`, which have the same shape as the OpenSSL functions.

@@ -22,6 +22,7 @@
 #include <stdint.h>
 
 #include "mini_openssl.h"
+#include "../byteorder.h"
 
 namespace umskt {
 
@@ -110,6 +111,17 @@ public:
      * @return The number.
      */
     static BigNum fromBytesLE(const uint8_t *bytes, int length);
+
+    /**
+     * Make a number from a 64-bit unsigned integer.
+     *
+     * Use this function, not fromBytesLE with a pointer to an integer:
+     * it gives the same value on little-endian and big-endian processors.
+     *
+     * @param value The value.
+     * @return The number.
+     */
+    static BigNum fromUint64(uint64_t value);
 
     /**
      * Make a random number from the random source of UMSKT.
