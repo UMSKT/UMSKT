@@ -223,6 +223,8 @@ bool PIDGEN3::BINK2002::Generate(
     const DWORD pData = dataOf(f);
     umskt::BigNum c4, e, s;
 
+    // The attempt step: hash R, check the serial range, solve the quadratic
+    // equation for s, and accept a square root with a signature of 62 bits or less.
     return search(curve, f, pKey, [&](const umskt::BigNum &c, const umskt::BigNum &x,
                                       const umskt::BigNum &y, Fields &out) {
         // digest = SHA1(79 || Channel ID || R.x || R.y)

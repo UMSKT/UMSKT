@@ -305,6 +305,20 @@ int BN_mod_add(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_
 int BN_mod_sub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_CTX *ctx);
 
 /**
+ * Multiply by a word in modular arithmetic: r = a * w mod m.
+ *
+ * This function is not in OpenSSL. The EC code uses it for the small
+ * factors 2, 3, 4 and 8 of the point formulas.
+ *
+ * @param r Receives the result, 0 <= r < m. r can be a.
+ * @param a The number.
+ * @param w The word.
+ * @param m The modulus. It must be positive.
+ * @return 1 on success, 0 on failure.
+ */
+int BN_mod_mul_word(BIGNUM *r, const BIGNUM *a, BN_ULONG w, const BIGNUM *m);
+
+/**
  * Multiply modulo m: r = (a * b) mod m.
  *
  * @param r Receives the result, 0 to m - 1.

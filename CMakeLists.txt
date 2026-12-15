@@ -62,6 +62,7 @@ OPTION(MUSL_STATIC "Earlier name of UMSKT_STATIC_EXE" OFF)
 OPTION(MSVC_MSDOS_STUB "Specify a custom MS-DOS stub for a 32-bit MSVC compilation" OFF)
 OPTION(WINDOWS_ARM "Enable compilation for Windows on ARM (requires appropriate toolchain)" OFF)
 OPTION(UMSKT_BUILD_TESTS "Build the GoogleTest unit tests (targets with a C++ standard library only)" OFF)
+OPTION(UMSKT_BUILD_BENCH "Build umskt_bench, the synthetic workloads of doc/BENCHMARKS.md (hosted targets only, not for CI)" OFF)
 OPTION(UMSKT_BUILD_LIBRARY "Build libumskt with its C interface: static, or shared if BUILD_SHARED_LIBS is ON (hosted builds only)" OFF)
 
 SET(UMSKT_LINK_LIBS ${UMSKT_LINK_LIBS})
@@ -160,6 +161,7 @@ add_custom_command(
 set(UMSKT_LIB_SOURCES
     src/crypto/cpu_features.cpp
     src/crypto/bn_kernels_scalar.cpp
+    src/crypto/bn_kernels_mul64.cpp
     src/crypto/mini_bn.cpp
     src/crypto/mini_ec.cpp
     src/crypto/mini_rand.cpp
@@ -505,6 +507,22 @@ if (NOT UMSKT_HAVE_LIBRARY)
     # No library: the C interface is linked into the CLI only. Do not use
     # dllimport or dllexport for it.
     target_compile_definitions(umskt_core PUBLIC UMSKT_STATIC)
+endif()
+
+# Synthetic workloads (see doc/BENCHMARKS.md). They need a C++ standard library.
+if (UMSKT_BUILD_BENCH)
+    if (UMSKT_FREESTANDING OR UMSKT_CLANG_RETRO_DOS OR UMSKT_CLANG_RETRO_FREEBSD OR EMSCRIPTEN)
+        message(WARNING "[UMSKT] UMSKT_BUILD_BENCH is ignored for this target")
+    else()
+        add_executable(umskt_bench bench/bench.cpp)
+        target_link_libraries(umskt_bench PRIVATE umskt_core)
+        target_include_directories(umskt_bench PRIVATE "${CMAKE_SOURCE_DIR}/src")
+        foreach(kernel sse2 avx2)
+            if (TARGET umskt_bn_kernels_${kernel})
+                target_link_libraries(umskt_bench PRIVATE umskt_bn_kernels_${kernel})
+            endif()
+        endforeach()
+    endif()
 endif()
 
 # GoogleTest unit tests (see doc/TESTING.md).

@@ -277,6 +277,7 @@ int run_bink1998_generate(Options *options, const char *json, int length) {
     if (options->verbose) {
         print_id(&nRaw);
     }
+    // Generate one key with the serial of this run.
     return generate_keys<PIDGEN3::BINK1998>(options, bink, [&](char (&pKey)[PK_LENGTH + NULL_TERMINATOR]) {
         return PIDGEN3::BINK1998::Generate(bink, nRaw, options->upgrade, pKey);
     });
@@ -300,6 +301,7 @@ int run_bink2002_generate(Options *options, const char *json, int length) {
     if (options->verbose) {
         outf("> Channel ID: %03d\n", options->channelID);
     }
+    // Generate one key with a new random AuthInfo value.
     return generate_keys<PIDGEN3::BINK2002>(options, bink, [&](char (&pKey)[PK_LENGTH + NULL_TERMINATOR]) {
         BYTE bytes[4] = {0, 0, 0, 0};
         umskt::Random::bytes(bytes, 4);

@@ -134,3 +134,27 @@ jobs:
 
     - name: Run the unit tests in qemu-ppc
       run: ctest --test-dir build-ppc --output-on-failure
+
+  # The 64-bit BN kernels on a processor with no 128 / 64 bit division
+  # instruction (ARM64). See doc/TESTING.md.
+  arm64-qemu:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Source Tree
+      uses: actions/checkout@v7
+
+    - name: Install Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang cmake g++-aarch64-linux-gnu qemu-user
+
+    - name: Configure and build UMSKT for ARM64
+      run: |
+        cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-aarch64-qemu.cmake \
+          -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
+        cmake --build build-arm64 --parallel
+        file build-arm64/umskt
+
+    - name: Run the unit tests in qemu-aarch64
+      run: ctest --test-dir build-arm64 --output-on-failure

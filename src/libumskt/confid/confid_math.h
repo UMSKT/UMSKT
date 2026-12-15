@@ -16,6 +16,7 @@
 #define UMSKT_CONFID_MATH_H
 
 #include "../libumskt.h"
+#include "../../crypto/wide_mul.h"
 
 namespace umskt::confid {
 
@@ -46,15 +47,8 @@ extern const ConfidParams kOfficeParams;
 /** Plus! Digital Media Edition and Office Access. */
 extern const ConfidParams kPlusDmeParams;
 
-/**
- * Multiply two 64-bit numbers and get the 128-bit product.
- *
- * @param a The first factor.
- * @param b The second factor.
- * @param hi Receives the upper 64 bits of the product.
- * @return The lower 64 bits of the product.
- */
-QWORD mul128(QWORD a, QWORD b, QWORD *hi);
+// The 64 x 64 = 128 bit multiplication is shared with the BN kernels.
+using umskt::mul128;
 
 /**
  * The prime field GF(p) of one product family.

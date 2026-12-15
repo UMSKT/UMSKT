@@ -186,3 +186,202 @@ TEST(MiniSHA1, KnownDigests) {
     SHA1((const unsigned char *)"", 0, md);
     EXPECT_TRUE(memcmp(md, empty, 20) == 0);
 }
+
+/**
+ * A deterministic xorshift32 source of test limbs. One limb in two is an
+ * edge value (0, 1, 0x7FFFFFFF, 0x80000000 or 0xFFFFFFFF), so that the
+ * correction and add-back steps of the long division occur.
+ *
+ * @param state The generator state. It must not be 0.
+ * @return The next test limb.
+ */
+static uint32_t testLimb(uint32_t &state) {
+    static const uint32_t kEdges[] = {0u, 1u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu};
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    if (state & 1u) {
+        return kEdges[(state >> 1) % 5u];
+    }
+    return state;
+}
+
+/**
+ * Make a BIGNUM from 32-bit limbs, least significant limb first.
+ *
+ * @param limbs The limbs.
+ * @param count Number of limbs.
+ * @return New BIGNUM. The caller frees it with BN_free.
+ */
+static BIGNUM *fromLimbs(const uint32_t *limbs, int count) {
+    unsigned char bytes[4 * 96];
+    for (int i = 0; i < count; i++) {
+        bytes[4 * i] = (unsigned char)limbs[i];
+        bytes[4 * i + 1] = (unsigned char)(limbs[i] >> 8);
+        bytes[4 * i + 2] = (unsigned char)(limbs[i] >> 16);
+        bytes[4 * i + 3] = (unsigned char)(limbs[i] >> 24);
+    }
+    return BN_lebin2bn(bytes, 4 * count, NULL);
+}
+
+/**
+ * The long division of bn_mod, both the 32-bit and the 64-bit limb paths:
+ * for a = q * m + rem with rem < m, the remainder a mod m must be rem. The test makes a with limb arithmetic in
+ * the test, so that the check does not use the division under test.
+ */
+TEST(MiniBN, ModLongDivision) {
+    uint32_t state = 0x2545F491u;
+    for (int iter = 0; iter < 4000; iter++) {
+        uint32_t q[64] = {0}, m[20] = {0}, rem[20] = {0}, a[96] = {0};
+        int mn = 1 + (int)(testLimb(state) % 18u);
+        // One test in four has more than 72 limbs: the 32-bit division path
+        // of 64-bit processors. The others use the 64-bit kernel there.
+        int qn = 1 + (int)(testLimb(state) % ((iter & 3) == 0 ? 63u : 22u));
+        for (int i = 0; i < mn; i++) {
+            m[i] = testLimb(state);
+        }
+        if (m[mn - 1] == 0) {
+            m[mn - 1] = 1u + (testLimb(state) & 0xFFFFu);
+        }
+        for (int i = 0; i < qn; i++) {
+            q[i] = testLimb(state);
+        }
+        // rem < m: fewer limbs than m, or for one limb a value below m[0].
+        if (mn > 1) {
+            for (int i = 0; i < mn - 1; i++) {
+                rem[i] = testLimb(state);
+            }
+        } else {
+            rem[0] = testLimb(state) % m[0];
+        }
+
+        // a = q * m + rem, schoolbook.
+        for (int i = 0; i < qn; i++) {
+            uint64_t carry = 0;
+            for (int j = 0; j < mn; j++) {
+                uint64_t acc = (uint64_t)q[i] * m[j] + a[i + j] + carry;
+                a[i + j] = (uint32_t)acc;
+                carry = acc >> 32;
+            }
+            a[i + mn] = (uint32_t)carry;
+        }
+        uint64_t carry = 0;
+        for (int i = 0; i < qn + mn + 1; i++) {
+            uint64_t acc = (uint64_t)a[i] + rem[i < 20 ? i : 0] * (i < mn ? 1u : 0u) + carry;
+            a[i] = (uint32_t)acc;
+            carry = acc >> 32;
+        }
+
+        BIGNUM *bm = fromLimbs(m, mn), *ba = fromLimbs(a, qn + mn + 1), *br = fromLimbs(rem, mn);
+        BIGNUM *zero = BN_new(), *out = BN_new();
+        ASSERT_TRUE(BN_mod_add(out, ba, zero, bm, NULL));
+        EXPECT_EQ(BN_ucmp(out, br), 0) << "iteration " << iter;
+        BN_free(bm);
+        BN_free(ba);
+        BN_free(br);
+        BN_free(zero);
+        BN_free(out);
+    }
+}
+
+#include "crypto/bn_kernels.h"
+
+/**
+ * Every limb multiplication kernel of this build must give the same
+ * product as the portable kernel, for all sizes up to 40 limbs.
+ */
+TEST(MiniBN, KernelsAgree) {
+    uint32_t state = 0x1B873593u;
+    for (int an = 1; an <= 40; an++) {
+        for (int bn = 1; bn <= 40; bn += 3) {
+            uint32_t a[40], b[40], want[81], got[81];
+            for (int i = 0; i < an; i++) {
+                a[i] = testLimb(state);
+            }
+            for (int i = 0; i < bn; i++) {
+                b[i] = testLimb(state);
+            }
+            umskt_bn_mul_limbs_scalar(want, a, an, b, bn);
+#if UMSKT_NATIVE_MUL128
+            umskt_bn_mul_limbs_mul64(got, a, an, b, bn);
+            for (int i = 0; i < an + bn + 1; i++) {
+                ASSERT_EQ(got[i], want[i]) << "mul64 " << an << "x" << bn << " limb " << i;
+            }
+#endif
+            (void)got;
+        }
+    }
+}
+
+/**
+ * The stack paths of BN_mod_add, BN_mod_sub and BN_mod_mul_word (reduced
+ * inputs) must agree with the general paths (unreduced or negative inputs).
+ */
+TEST(MiniBN, ModularFastPathsAgree) {
+    uint32_t state = 0x68E31DA4u;
+    for (int iter = 0; iter < 3000; iter++) {
+        uint32_t ml[18], al[18], bl[18];
+        int mn = 1 + (int)(testLimb(state) % 17u);
+        for (int i = 0; i < mn; i++) {
+            ml[i] = testLimb(state);
+            al[i] = testLimb(state);
+            bl[i] = testLimb(state);
+        }
+        ml[mn - 1] |= 0x80000000u >> (testLimb(state) % 31u);
+        BIGNUM *m = fromLimbs(ml, mn), *a = fromLimbs(al, mn), *b = fromLimbs(bl, mn);
+        BIGNUM *zero = BN_new(), *t = BN_new(), *fast = BN_new(), *slow = BN_new(), *w = BN_new();
+        // Reduce a and b first: then the fast paths apply.
+        ASSERT_TRUE(BN_mod_add(a, a, zero, m, NULL) && BN_mod_add(b, b, zero, m, NULL));
+
+        ASSERT_TRUE(BN_mod_add(fast, a, b, m, NULL));
+        ASSERT_TRUE(BN_add(t, a, b) && BN_mod_add(slow, t, zero, m, NULL));
+        EXPECT_EQ(BN_ucmp(fast, slow), 0) << "add " << iter;
+
+        ASSERT_TRUE(BN_mod_sub(fast, a, b, m, NULL));
+        ASSERT_TRUE(BN_sub(t, a, b) && BN_mod_add(slow, t, zero, m, NULL));
+        EXPECT_EQ(BN_ucmp(fast, slow), 0) << "sub " << iter;
+
+        BN_ULONG word = (BN_ULONG)(testLimb(state) | 1u);
+        ASSERT_TRUE(BN_mod_mul_word(fast, a, word, m));
+        ASSERT_TRUE(BN_set_word(w, word) && BN_mod_mul(slow, a, w, m, NULL));
+        EXPECT_EQ(BN_ucmp(fast, slow), 0) << "mul_word " << iter;
+
+        BN_free(m);
+        BN_free(a);
+        BN_free(b);
+        BN_free(zero);
+        BN_free(t);
+        BN_free(fast);
+        BN_free(slow);
+        BN_free(w);
+    }
+}
+
+#include "crypto/wide_mul.h"
+
+#if defined(__SIZEOF_INT128__)
+/**
+ * mul128 and div128 of wide_mul.h must agree with the 128-bit integers of
+ * the compiler. On ARM64 this tests the portable division (divlu).
+ */
+TEST(WideMul, AgreesWithInt128) {
+    uint32_t state = 0x3C6EF372u;
+    for (int iter = 0; iter < 20000; iter++) {
+        uint64_t a = (uint64_t)testLimb(state) << 32 | testLimb(state);
+        uint64_t b = (uint64_t)testLimb(state) << 32 | testLimb(state);
+        uint64_t hi;
+        uint64_t lo = umskt::mul128(a, b, &hi);
+        unsigned __int128 want = (unsigned __int128)a * b;
+        ASSERT_EQ(lo, (uint64_t)want);
+        ASSERT_EQ(hi, (uint64_t)(want >> 64));
+
+        uint64_t d = b ? b : 1;
+        uint64_t h = a % d;
+        uint64_t rem;
+        uint64_t q = umskt::div128(h, lo, d, &rem);
+        unsigned __int128 n = ((unsigned __int128)h << 64) | lo;
+        ASSERT_EQ(q, (uint64_t)(n / d)) << "iteration " << iter;
+        ASSERT_EQ(rem, (uint64_t)(n % d)) << "iteration " << iter;
+    }
+}
+#endif

@@ -16,7 +16,7 @@ The test suites are:
 
 | Test suite | Part | What the tests examine |
 | --- | --- | --- |
-| `MiniBN` | `src/crypto/mini_bn.cpp` | Decimal and byte conversion, modular arithmetic, modular square root, word division. |
+| `MiniBN` | `src/crypto/mini_bn.cpp`, `bn_kernels_mul64.cpp` | Decimal and byte conversion, modular arithmetic, modular square root, word division, the long division (32-bit and 64-bit limbs, with the correction and add-back steps), the stack paths of the modular functions, and the agreement of all limb multiplication kernels. |
 | `MiniEC` | `src/crypto/mini_ec.cpp` | Point addition and multiplication on the BINK 2E curve. |
 | `MiniSHA1` | SHA-1 | The FIPS 180 digests of `"abc"` and of the empty string. |
 | `Crypto` | `src/crypto/crypto.cpp`, `PIDGEN3::Curve` | Conversions, copy and move, the `OwnedHandle` move and self-move, word and modular operations, point arithmetic, SHA-1, loading a curve. |
@@ -89,7 +89,7 @@ A test program returns 0 if all tests pass, and 1 if a test fails.
 
 ## Big-endian test run
 
-The tests also run on 32-bit PowerPC, a big-endian processor, in qemu. This finds byte-order errors. The Linux workflow does this in the `big-endian` job.
+The tests also run on 32-bit PowerPC, a big-endian processor, in qemu. This finds byte-order errors. The Linux workflow does this in the `big-endian` job. The `arm64-qemu` job does the same on ARM64.
 
 1. Install the tools (Ubuntu): `clang`, `g++-powerpc-linux-gnu` and `qemu-user`. On Ubuntu, `g++-powerpc-linux-gnu` and `gcc-multilib` cannot be installed together.
 2. Configure, build and run:
@@ -103,6 +103,8 @@ The tests also run on 32-bit PowerPC, a big-endian processor, in qemu. This find
    ```
 
 CTest runs each test program in `qemu-ppc`.
+
+To test the 64-bit BN kernels on a processor with no 128 / 64 bit division instruction, use the ARM64 toolchain file in the same way: install `g++-aarch64-linux-gnu`, and use `cmake/toolchains/linux-aarch64-qemu.cmake`. CTest runs each test program in `qemu-aarch64`.
 
 ## Add a test case
 

@@ -10,10 +10,6 @@
 
 #include "confid_math.h"
 
-#if defined(_MSC_VER)
-#include <intrin.h>
-#endif
-
 namespace umskt::confid {
 
 const ConfidParams kWindowsParams = {
@@ -39,37 +35,6 @@ const ConfidParams kPlusDmeParams = {
     0x7C4254C43A5D1181, 0x01C61212ECE610,
     {0x6A, 0xC8, 0x5E, 0xD4},
 };
-
-/**
- * Multiply two 64-bit numbers and get the 128-bit product.
- *
- * The function uses unsigned __int128 where the compiler has it, the MSVC
- * intrinsics on x64 and ARM64, and 32-bit parts on other processors.
- */
-QWORD mul128(QWORD a, QWORD b, QWORD *hi) {
-#if defined(__SIZEOF_INT128__)
-    OWORD r = (OWORD)a * (OWORD)b;
-    *hi = (QWORD)(r >> 64);
-    return (QWORD)r;
-#elif defined(_MSC_VER) && (defined(_M_AMD64) || defined(_M_X64))
-    return _umul128(a, b, hi);
-#elif defined(_MSC_VER) && defined(_M_ARM64)
-    *hi = __umulh(a, b);
-    return a * b;
-#else
-    // a * b = ah * bh * 2^64 + (ah * bl + al * bh) * 2^32 + al * bl
-    QWORD ah = a >> 32, al = a & 0xFFFFFFFF;
-    QWORD bh = b >> 32, bl = b & 0xFFFFFFFF;
-    QWORD ad = ah * bl;
-    QWORD bd = al * bl;
-    QWORD adbc = ad + al * bh;
-    QWORD adbc_carry = adbc < ad ? 1 : 0;
-    QWORD lo = bd + (adbc << 32);
-    QWORD lo_carry = lo < bd ? 1 : 0;
-    *hi = ah * bh + (adbc >> 32) + (adbc_carry << 32) + lo_carry;
-    return lo;
-#endif
-}
 
 /** Calculate (x + y) mod p. */
 QWORD Field::add(QWORD x, QWORD y) const {

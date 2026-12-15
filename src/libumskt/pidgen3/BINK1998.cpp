@@ -152,6 +152,7 @@ bool PIDGEN3::BINK1998::Generate(
     Fields f{pUpgrade, pSerial, 0, 0};
     const DWORD pData = dataOf(f);
 
+    // The attempt step: hash R, sign, and accept a signature of 55 bits or less.
     // About 1 in 512 signatures fit in 55 bits.
     return search(curve, f, pKey, [&](const umskt::BigNum &c, const umskt::BigNum &x,
                                       const umskt::BigNum &y, Fields &out) {

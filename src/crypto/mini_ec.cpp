@@ -30,10 +30,23 @@ struct ec_point_st {
     int infinity;
 };
 
+/** The number of scratch numbers in a jpoint. */
+#define JPOINT_SCRATCH 13
+
+/**
+ * A point in Jacobian coordinates (X : Y : Z), with x = X / Z^2 and
+ * y = Y / Z^3.
+ *
+ * The point also owns the temporary numbers of jdouble and jadd_mixed.
+ * A point multiplication does hundreds of these operations: allocated one
+ * time here, the temporaries keep their limb buffers, so there is no
+ * malloc and free in the loop.
+ */
 struct jpoint {
     BIGNUM *X;
     BIGNUM *Y;
     BIGNUM *Z;
+    BIGNUM *T[JPOINT_SCRATCH];
     int infinity;
 };
 
@@ -96,10 +109,7 @@ static int field_reduce(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a) {
  * @return 1 on success, 0 on failure.
  */
 static int field_mul_small(const EC_GROUP *g, BIGNUM *r, const BIGNUM *a, BN_ULONG w) {
-    BIGNUM *tmp = BN_dup(a);
-    int ok = tmp && BN_mul_word(tmp, w) && field_reduce(g, r, tmp);
-    BN_free(tmp);
-    return ok;
+    return BN_mod_mul_word(r, a, w, g->p);
 }
 
 /**
@@ -123,24 +133,50 @@ static void jfree(struct jpoint *p) {
     BN_free(p->X);
     BN_free(p->Y);
     BN_free(p->Z);
+    for (int i = 0; i < JPOINT_SCRATCH; i++) {
+        BN_free(p->T[i]);
+    }
 }
 
 /**
- * Allocate the coordinates of a Jacobian point and set it to the point at infinity.
+ * Allocate the coordinates and the scratch numbers of a Jacobian point, and
+ * set it to the point at infinity.
  *
  * @param p The point to initialize.
  * @return 1 on success, 0 if memory allocation fails.
  */
 static int jinit(struct jpoint *p) {
+    int ok;
     p->X = BN_new();
     p->Y = BN_new();
     p->Z = BN_new();
     p->infinity = 1;
-    if (!p->X || !p->Y || !p->Z) {
+    ok = p->X && p->Y && p->Z;
+    for (int i = 0; i < JPOINT_SCRATCH; i++) {
+        p->T[i] = BN_new();
+        ok = ok && p->T[i];
+    }
+    if (!ok) {
         jfree(p);
         return 0;
     }
     return 1;
+}
+
+/**
+ * Make three scratch numbers the new coordinates of a point. The old
+ * coordinates become scratch numbers. This replaces three copies.
+ *
+ * @param p The point.
+ * @param x Index of the scratch number with the new X.
+ * @param y Index of the scratch number with the new Y.
+ * @param z Index of the scratch number with the new Z.
+ */
+static void jtake(struct jpoint *p, int x, int y, int z) {
+    BIGNUM *t;
+    t = p->X; p->X = p->T[x]; p->T[x] = t;
+    t = p->Y; p->Y = p->T[y]; p->T[y] = t;
+    t = p->Z; p->Z = p->T[z]; p->T[z] = t;
 }
 
 /**
@@ -171,18 +207,18 @@ static int jset_affine(const EC_GROUP *g, struct jpoint *p, const EC_POINT *src)
  * @return 1 on success, 0 on failure.
  */
 static int jdouble(const EC_GROUP *g, struct jpoint *p) {
-    BIGNUM *YY;
-    BIGNUM *YYYY;
-    BIGNUM *XX;
-    BIGNUM *S;
-    BIGNUM *M;
-    BIGNUM *Z2;
-    BIGNUM *Z4;
-    BIGNUM *X3;
-    BIGNUM *Y3;
-    BIGNUM *Z3;
-    BIGNUM *tmp;
-    int ok;
+    BIGNUM *YY = p->T[0];
+    BIGNUM *YYYY = p->T[1];
+    BIGNUM *XX = p->T[2];
+    BIGNUM *S = p->T[3];
+    BIGNUM *M = p->T[4];
+    BIGNUM *Z2 = p->T[5];
+    BIGNUM *Z4 = p->T[6];
+    BIGNUM *X3 = p->T[7];
+    BIGNUM *Y3 = p->T[8];
+    BIGNUM *Z3 = p->T[9];
+    BIGNUM *tmp = p->T[10];
+    int ok = 1;
     if (p->infinity) {
         return 1;
     }
@@ -190,18 +226,6 @@ static int jdouble(const EC_GROUP *g, struct jpoint *p) {
         p->infinity = 1;
         return 1;
     }
-    YY = BN_new();
-    YYYY = BN_new();
-    XX = BN_new();
-    S = BN_new();
-    M = BN_new();
-    Z2 = BN_new();
-    Z4 = BN_new();
-    X3 = BN_new();
-    Y3 = BN_new();
-    Z3 = BN_new();
-    tmp = BN_new();
-    ok = YY && YYYY && XX && S && M && Z2 && Z4 && X3 && Y3 && Z3 && tmp;
     if (ok) {
         ok = field_sqr(g, YY, p->Y) && field_sqr(g, YYYY, YY) && field_sqr(g, XX, p->X);
     }
@@ -221,19 +245,8 @@ static int jdouble(const EC_GROUP *g, struct jpoint *p) {
         ok = field_sub(g, tmp, S, X3) && field_mul(g, tmp, M, tmp) && field_mul_small(g, YYYY, YYYY, 8) && field_sub(g, Y3, tmp, YYYY);
     }
     if (ok) {
-        ok = BN_copy(p->X, X3) && BN_copy(p->Y, Y3) && BN_copy(p->Z, Z3);
+        jtake(p, 7, 8, 9);
     }
-    BN_free(YY);
-    BN_free(YYYY);
-    BN_free(XX);
-    BN_free(S);
-    BN_free(M);
-    BN_free(Z2);
-    BN_free(Z4);
-    BN_free(X3);
-    BN_free(Y3);
-    BN_free(Z3);
-    BN_free(tmp);
     return ok;
 }
 
@@ -248,40 +261,26 @@ static int jdouble(const EC_GROUP *g, struct jpoint *p) {
  * @return 1 on success, 0 on failure.
  */
 static int jadd_mixed(const EC_GROUP *g, struct jpoint *p, const EC_POINT *q) {
-    BIGNUM *Z2;
-    BIGNUM *Z3;
-    BIGNUM *U2;
-    BIGNUM *S2;
-    BIGNUM *H;
-    BIGNUM *R;
-    BIGNUM *HH;
-    BIGNUM *HHH;
-    BIGNUM *U1HH;
-    BIGNUM *X3;
-    BIGNUM *Y3;
-    BIGNUM *Zout;
-    BIGNUM *tmp;
-    int ok;
+    BIGNUM *Z2 = p->T[0];
+    BIGNUM *Z3 = p->T[1];
+    BIGNUM *U2 = p->T[2];
+    BIGNUM *S2 = p->T[3];
+    BIGNUM *H = p->T[4];
+    BIGNUM *R = p->T[5];
+    BIGNUM *HH = p->T[6];
+    BIGNUM *HHH = p->T[7];
+    BIGNUM *U1HH = p->T[8];
+    BIGNUM *X3 = p->T[9];
+    BIGNUM *Y3 = p->T[10];
+    BIGNUM *Zout = p->T[11];
+    BIGNUM *tmp = p->T[12];
+    int ok = 1;
     if (q->infinity) {
         return 1;
     }
     if (p->infinity) {
         return jset_affine(g, p, q);
     }
-    Z2 = BN_new();
-    Z3 = BN_new();
-    U2 = BN_new();
-    S2 = BN_new();
-    H = BN_new();
-    R = BN_new();
-    HH = BN_new();
-    HHH = BN_new();
-    U1HH = BN_new();
-    X3 = BN_new();
-    Y3 = BN_new();
-    Zout = BN_new();
-    tmp = BN_new();
-    ok = Z2 && Z3 && U2 && S2 && H && R && HH && HHH && U1HH && X3 && Y3 && Zout && tmp;
     if (ok) {
         ok = field_sqr(g, Z2, p->Z) && field_mul(g, Z3, Z2, p->Z) && field_mul(g, U2, q->x, Z2) && field_mul(g, S2, q->y, Z3);
     }
@@ -290,19 +289,6 @@ static int jadd_mixed(const EC_GROUP *g, struct jpoint *p, const EC_POINT *q) {
     }
     if (ok && BN_is_zero(H)) {
         int double_it = BN_is_zero(R);
-        BN_free(Z2);
-        BN_free(Z3);
-        BN_free(U2);
-        BN_free(S2);
-        BN_free(H);
-        BN_free(R);
-        BN_free(HH);
-        BN_free(HHH);
-        BN_free(U1HH);
-        BN_free(X3);
-        BN_free(Y3);
-        BN_free(Zout);
-        BN_free(tmp);
         if (double_it) {
             return jdouble(g, p);
         }
@@ -319,21 +305,11 @@ static int jadd_mixed(const EC_GROUP *g, struct jpoint *p, const EC_POINT *q) {
         ok = field_sub(g, tmp, U1HH, X3) && field_mul(g, tmp, R, tmp) && field_mul(g, Y3, p->Y, HHH) && field_sub(g, Y3, tmp, Y3);
     }
     if (ok) {
-        ok = field_mul(g, Zout, p->Z, H) && BN_copy(p->X, X3) && BN_copy(p->Y, Y3) && BN_copy(p->Z, Zout);
+        ok = field_mul(g, Zout, p->Z, H);
     }
-    BN_free(Z2);
-    BN_free(Z3);
-    BN_free(U2);
-    BN_free(S2);
-    BN_free(H);
-    BN_free(R);
-    BN_free(HH);
-    BN_free(HHH);
-    BN_free(U1HH);
-    BN_free(X3);
-    BN_free(Y3);
-    BN_free(Zout);
-    BN_free(tmp);
+    if (ok) {
+        jtake(p, 9, 10, 11);
+    }
     return ok;
 }
 
