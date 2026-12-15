@@ -48,18 +48,27 @@ jobs:
     - name: Checkout Source Tree
       uses: actions/checkout@v7
 
+    # Alpine runs in a Docker container. The jirutka/setup-alpine action is not
+    # used: it depends on webiny/action-post-run, which targets Node.js 20.
+    # alpine-target.sh runs a step script in the container, as the runner user.
+    # linux32 makes uname report i686 in the x86 container, so CMake sees x86.
     - name: Setup latest Alpine Linux
       if: ${{ matrix.use_alpine }}
-      uses: jirutka/setup-alpine@v1
-      with:
-        packages: >
-          bash
-          build-base
-          cmake
-          git
-          musl-dev
-        arch: ${{ matrix.arch }}
-        shell-name: alpine-target.sh
+      run: |
+        case "${{ matrix.arch }}" in
+          x86) platform=linux/386; personality=linux32 ;;
+          x86_64) platform=linux/amd64; personality= ;;
+          *) echo "No Alpine platform for ${{ matrix.arch }}" >&2; exit 1 ;;
+        esac
+        printf '%s\n' 'FROM alpine:latest' 'RUN apk add --no-cache bash build-base cmake git musl-dev' |
+          docker build --platform "$platform" -t umskt-alpine -
+        mkdir -p "$RUNNER_TEMP/alpine-bin"
+        {
+          echo '#!/bin/sh'
+          echo "exec docker run --rm --platform $platform"' -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$PWD" umskt-alpine '"$personality"' bash -e "$@"'
+        } > "$RUNNER_TEMP/alpine-bin/alpine-target.sh"
+        chmod +x "$RUNNER_TEMP/alpine-bin/alpine-target.sh"
+        echo "$RUNNER_TEMP/alpine-bin" >> "$GITHUB_PATH"
 
     - name: Install Dependencies (Ubuntu ARM64)
       if: ${{ !matrix.use_alpine }}

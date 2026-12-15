@@ -43,11 +43,9 @@ jobs:
                 arch_compilename: amd64_arm64
                 cmake_arch: ARM64
     steps:
-      - name: Setup MSVC for ${{ matrix.arch }}
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: ${{ matrix.arch_compilename }}
-
+      # The Visual Studio generator finds MSVC and the ${{ matrix.cmake_arch }}
+      # tools itself (-A). A developer command prompt (ilammy/msvc-dev-cmd,
+      # which targets Node.js 20) is not necessary.
       - name: Checkout Source Tree
         uses: actions/checkout@v7
 
