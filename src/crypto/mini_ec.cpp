@@ -512,8 +512,8 @@ unsigned char *SHA1(const unsigned char *d, size_t n, unsigned char *md) {
     if (!md) {
         return NULL;
     }
-    bit_len_lo = (n << 3) & 0xFFFFFFFFu;
-    bit_len_hi = (n >> 29);
+    bit_len_lo = (size_t)(((uint64_t)n << 3) & 0xFFFFFFFFu);
+    bit_len_hi = (size_t)((uint64_t)n >> 29);
     while (offset + 64 <= n) {
         uint32_t w[80];
         uint32_t a, b, c, e, f, temp;

@@ -101,7 +101,18 @@ if (UMSKT_CLANG_RETRO_DOS)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -fno-exceptions -fno-rtti")
     set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
     set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
-    message(STATUS "[UMSKT] MS-DOS i386 build with clang-retro (DOS/32A stub)")
+    if (UMSKT_CLANG_RETRO_DOS16)
+        # The default real-mode stack is 4 KiB. The BN fast paths keep their
+        # scratch numbers on the stack, so give the program 16 KiB.
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,option,stack=16384")
+        message(STATUS "[UMSKT] MS-DOS 16-bit real-mode build with clang-retro (${UMSKT_DOS16_MODEL} model)")
+        if (NOT UMSKT_DOS16_MODEL STREQUAL "huge")
+            message(WARNING "[UMSKT] The ${UMSKT_DOS16_MODEL} model has a 16-bit size_t. The embedded keys.json "
+                            "(more than 64 KiB) cannot load. Use -f with a keys file smaller than 64 KiB.")
+        endif()
+    else()
+        message(STATUS "[UMSKT] MS-DOS i386 build with clang-retro (DOS/32A stub)")
+    endif()
 endif()
 
 ##if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")

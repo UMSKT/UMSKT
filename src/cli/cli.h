@@ -57,10 +57,10 @@ struct Options {
     char instid[256];
     char keyToCheck[128];
     char productid[64];
-    int channelID;
-    int serialMin;
-    int serialMax;
-    int numKeys;
+    int32_t channelID;
+    int32_t serialMin;
+    int32_t serialMax;
+    int32_t numKeys;
     int upgrade;
     int serialSet;
     int verbose;
@@ -177,7 +177,7 @@ public:
      * @param bink BINK identifier, for example "2E".
      * @return true if all parameters were found. On false, all strings are NULL.
      */
-    bool load(const char *json, int length, const char *bink);
+    bool load(const char *json, JsonLength length, const char *bink);
 
     /** Free the strings and set them to NULL. */
     void clear();
@@ -207,7 +207,7 @@ struct Command {
      * @param length Length of the text.
      * @return Exit code of the program.
      */
-    int (*run)(Options *options, const char *json, int length);
+    int (*run)(Options *options, const char *json, JsonLength length);
 };
 
 /** The progress bar of the CLI, defined in progress.cpp. */
@@ -222,11 +222,11 @@ void err_text(const char *text);
 // util.cpp: String parsing and file input.
 int streq(const char *a, const char *b);
 void upper_copy(char *dst, const char *src, int cap);
-int parse_int(const char *text, int *out);
-int parse_hex(const char *text, int *out);
+int parse_int(const char *text, int32_t *out);
+int parse_hex(const char *text, int32_t *out);
 char *json_string_dup(const JsonSpan *value);
-char *read_all(const char *path, int *length);
-char *read_embedded(int *length);
+char *read_all(const char *path, JsonLength *length);
+char *read_embedded(JsonLength *length);
 int read_stdin(char *dst, int cap);
 
 // help.cpp: Usage text.
@@ -236,21 +236,21 @@ void show_help(char *argv[]);
 int parse_command_line(int argc, char *argv[], Options *options);
 
 // keysfile.cpp: Access to the BINK and product data in keys.json.
-int list_products(const char *json, int length);
-bool activation_load(const char *json, int length, const char *name, umskt::confid::ConfidParams &out);
+int list_products(const char *json, JsonLength length);
+bool activation_load(const char *json, JsonLength length, const char *name, umskt::confid::ConfidParams &out);
 
 // pidgen.cpp: PIDGEN3 product key generation and validation.
-int run_bink1998_generate(Options *options, const char *json, int length);
-int run_bink2002_generate(Options *options, const char *json, int length);
-int run_bink1998_validate(Options *options, const char *json, int length);
-int run_bink2002_validate(Options *options, const char *json, int length);
+int run_bink1998_generate(Options *options, const char *json, JsonLength length);
+int run_bink2002_generate(Options *options, const char *json, JsonLength length);
+int run_bink1998_validate(Options *options, const char *json, JsonLength length);
+int run_bink2002_validate(Options *options, const char *json, JsonLength length);
 
 // pidgen2.cpp: PIDGEN2 key generation and validation (Windows 95, NT 4.0, Office 97).
-int run_pidgen2_generate(Options *options, const char *json, int length);
-int run_pidgen2_validate(Options *options, const char *json, int length);
+int run_pidgen2_generate(Options *options, const char *json, JsonLength length);
+int run_pidgen2_validate(Options *options, const char *json, JsonLength length);
 
 // confirmationid.cpp: Confirmation ID generation.
-int run_confirmation(Options *options, const char *json, int length);
+int run_confirmation(Options *options, const char *json, JsonLength length);
 
 // commands.cpp: The command table.
 const Command *find_command(MODE mode);

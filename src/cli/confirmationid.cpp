@@ -17,7 +17,7 @@
  * @param length Length of json in bytes.
  * @return Exit code of the program: 0 on success, 1 on error, 2 when keys.json has no usable constants.
  */
-int run_confirmation(Options *options, const char *json, int length) {
+int run_confirmation(Options *options, const char *json, JsonLength length) {
     char confirmation_id[49];
     char instid[256];
     int err;

@@ -19,7 +19,7 @@
  * @param out Receives a new string that the caller frees with free().
  * @return 1 if the value was found, else 0.
  */
-static int json_path_dup(const char *json, int length, const char *const *path, int depth, char **out) {
+static int json_path_dup(const char *json, JsonLength length, const char *const *path, int depth, char **out) {
     JsonSpan value;
     value.p = json;
     value.n = length;
@@ -45,7 +45,7 @@ static int json_path_dup(const char *json, int length, const char *const *path, 
  * @param out Receives a new string that the caller frees with free().
  * @return 1 if the field was found, else 0.
  */
-static int bink_field(const char *json, int length, const char *bink, const char *field, const char *sub, char **out) {
+static int bink_field(const char *json, JsonLength length, const char *bink, const char *field, const char *sub, char **out) {
     const char *path[] = {"BINK", bink, field, sub};
     return json_path_dup(json, length, path, sub ? 4 : 3, out);
 }
@@ -59,7 +59,7 @@ static int bink_field(const char *json, int length, const char *bink, const char
  * @param out Receives the constants.
  * @return true if the entry was found and its values are valid.
  */
-bool activation_load(const char *json, int length, const char *name, umskt::confid::ConfidParams &out) {
+bool activation_load(const char *json, JsonLength length, const char *name, umskt::confid::ConfidParams &out) {
     static const char *const kDigits[6] = {"0", "1", "2", "3", "4", "5"};
     // Slots: 0 = p, 1 to 6 = x[0..5], 7 = priv, 8 = iid_key.
     char *text[9] = {NULL};
@@ -93,11 +93,11 @@ bool activation_load(const char *json, int length, const char *name, umskt::conf
  * @param length Length of the text.
  * @return 1 on success, 2 if keys.json has no product list.
  */
-int list_products(const char *json, int length) {
+int list_products(const char *json, JsonLength length) {
     JsonSpan products;
-    int cursor = 0;
+    JsonLength cursor = 0;
     const char *key;
-    int key_length;
+    JsonLength key_length;
     JsonSpan value;
     if (!json_object_find(json, length, "Products", &products)) {
         out_text("ERROR: Unable to parse keys from \n");
@@ -105,24 +105,24 @@ int list_products(const char *json, int length) {
     }
     while (json_object_next(products.p, products.n, &cursor, &key, &key_length, &value)) {
         JsonSpan binks;
-        int bink_cursor = 0;
+        JsonLength bink_cursor = 0;
         JsonSpan item;
         int first = 1;
         char name[160];
-        int copy = key_length < (int)sizeof(name) - 1 ? key_length : (int)sizeof(name) - 1;
+        JsonLength copy = key_length < (JsonLength)sizeof(name) - 1 ? key_length : (JsonLength)sizeof(name) - 1;
         memcpy(name, key, (size_t)copy);
         name[copy] = 0;
         outf("%s: [", name);
         if (json_object_find(value.p, value.n, "BINK", &binks)) {
             while (json_array_next(binks.p, binks.n, &bink_cursor, &item)) {
                 const char *text;
-                int text_len;
+                JsonLength text_len;
                 char item_text[16];
-                int copy_len;
+                JsonLength copy_len;
                 if (!json_unquote(&item, &text, &text_len)) {
                     continue;
                 }
-                copy_len = text_len < (int)sizeof(item_text) - 1 ? text_len : (int)sizeof(item_text) - 1;
+                copy_len = text_len < (JsonLength)sizeof(item_text) - 1 ? text_len : (JsonLength)sizeof(item_text) - 1;
                 memcpy(item_text, text, (size_t)copy_len);
                 item_text[copy_len] = 0;
                 if (!first) {
@@ -156,7 +156,7 @@ void CurveStrings::clear() {
 /**
  * Load the curve parameters of a BINK from keys.json.
  */
-bool CurveStrings::load(const char *json, int length, const char *bink) {
+bool CurveStrings::load(const char *json, JsonLength length, const char *bink) {
     clear();
     if (!bink_field(json, length, bink, "p", NULL, &p) ||
         !bink_field(json, length, bink, "a", NULL, &a) ||

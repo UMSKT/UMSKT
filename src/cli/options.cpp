@@ -45,7 +45,7 @@ int parse_command_line(int argc, char *argv[], Options *options) {
         } else if (streq(arg, "--version")) {
             options->version = 1;
         } else if (streq(arg, "-n") || streq(arg, "--number")) {
-            int count;
+            int32_t count;
             if (i == argc - 1 || !parse_int(argv[++i], &count)) {
                 options->error = 1;
                 break;
@@ -60,7 +60,7 @@ int parse_command_line(int argc, char *argv[], Options *options) {
         } else if (streq(arg, "-l") || streq(arg, "--list")) {
             options->list = 1;
         } else if (streq(arg, "-c") || streq(arg, "--channelid")) {
-            int channel;
+            int32_t channel;
             if (i == argc - 1 || !parse_int(argv[++i], &channel)) {
                 options->error = 1;
                 break;
@@ -75,8 +75,8 @@ int parse_command_line(int argc, char *argv[], Options *options) {
             i++;
             comma = strchr(argv[i], ',');
             if (comma) {
-                int serial_min;
-                int serial_max;
+                int32_t serial_min;
+                int32_t serial_max;
                 *comma = 0;
                 if (!parse_int(argv[i], &serial_min) || !parse_int(comma + 1, &serial_max)) {
                     options->error = 1;
@@ -87,7 +87,7 @@ int parse_command_line(int argc, char *argv[], Options *options) {
                 }
                 *comma = ',';
             } else {
-                int serial;
+                int32_t serial;
                 if (!parse_int(argv[i], &serial)) {
                     options->error = 1;
                 } else {

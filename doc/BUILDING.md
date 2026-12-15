@@ -15,6 +15,7 @@ LLVM (clang) is the first-party compiler of UMSKT. The CI workflows build each t
 | Windows x64 (XP x64, Server 2003 x64 and later) | clang-retro, sysroot `win-vista-x64` | Same as Windows x86 | `cmake/toolchains/clang-retro-win-x64.cmake` |
 | Windows ARM64 | clang-cl (Visual Studio ClangCL toolset) | Windows | None |
 | MS-DOS (i386, DOS/32A stub) | clang-retro, sysroot `i386-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos32.cmake` |
+| MS-DOS (8086 real mode, experimental) | clang-retro, sysroot `i8086-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos16.cmake` |
 | Emscripten | emsdk | All | The emsdk toolchain file |
 
 The Windows x86 and x64 programs are freestanding. They use the C runtime in `src/windows/crt_win32.cpp` and import only `kernel32.dll`. The sysroot gives only the headers and the `kernel32` import library.
@@ -135,6 +136,20 @@ To run the program without a window, use DOSBox:
 ```sh
 SDL_VIDEODRIVER=dummy dosbox -c "mount c build-dos" -c "c:" -c "umskt -l > OUT.TXT" -c "exit"
 ```
+
+### 16-bit MS-DOS build (experimental)
+
+The 16-bit program runs on an 8086 or later processor in real mode. It needs no DOS extender.
+
+```sh
+cmake -S . -B build-dos16 -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-dos16.cmake
+cmake --build build-dos16 --parallel
+```
+
+* The build uses the huge memory model. The embedded `keys.json` is larger than 64 KiB, and only the huge model has a 32-bit `size_t`. To use the large model, set `-DUMSKT_DOS16_MODEL=large` and give a keys file smaller than 64 KiB with `-f`. The large program is about 15% faster.
+* The program is slow on old processors. A BINK1998 key takes about 700 million instructions, a validation or a confirmation ID about 100 million.
+* The GoogleTest tests do not run on this target. Use DOSBox, as for the 32-bit program.
 
 ## Docker
 

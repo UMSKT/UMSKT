@@ -19,7 +19,7 @@ static void print_id(DWORD *pid) {
     char c[8];
     int i;
     int digit = 0;
-    snprintf(raw, sizeof(raw), "%09u", pid[0]);
+    snprintf(raw, sizeof(raw), "%09lu", (unsigned long)pid[0]);
     strncpy(b, raw, 3);
     b[3] = 0;
     strcpy(c, raw + 3);
@@ -96,7 +96,7 @@ static int strip_key(const char *in_key, char out_key[PK_LENGTH]) {
  * @param bink Receives the curve.
  * @return 0 on success, else the exit code of the program.
  */
-static int load_bink(const Options *options, const char *json, int length, PIDGEN3::Curve &bink) {
+static int load_bink(const Options *options, const char *json, JsonLength length, PIDGEN3::Curve &bink) {
     CurveStrings curve;
     if (!curve.load(json, length, options->binkid)) {
         outf("ERROR: Unable to parse keys from %s\n", options->keysFilename);
@@ -231,7 +231,7 @@ static int generate_keys(const Options *options, const PIDGEN3::Curve &bink, Mak
  * @return Exit code of the program: 0 if the key is valid.
  */
 template <class S>
-static int validate_key(Options *options, const char *json, int length) {
+static int validate_key(Options *options, const char *json, JsonLength length) {
     PIDGEN3::Curve bink;
     int status = load_bink(options, json, length, bink);
     if (status != 0) {
@@ -261,7 +261,7 @@ static int validate_key(Options *options, const char *json, int length) {
  * @param length Length of the text.
  * @return Exit code of the program: 0 on success.
  */
-int run_bink1998_generate(Options *options, const char *json, int length) {
+int run_bink1998_generate(Options *options, const char *json, JsonLength length) {
     PIDGEN3::Curve bink;
     int status = load_bink(options, json, length, bink);
     if (status != 0) {
@@ -292,7 +292,7 @@ int run_bink1998_generate(Options *options, const char *json, int length) {
  * @param length Length of the text.
  * @return Exit code of the program: 0 on success.
  */
-int run_bink2002_generate(Options *options, const char *json, int length) {
+int run_bink2002_generate(Options *options, const char *json, JsonLength length) {
     PIDGEN3::Curve bink;
     int status = load_bink(options, json, length, bink);
     if (status != 0) {
@@ -322,7 +322,7 @@ int run_bink2002_generate(Options *options, const char *json, int length) {
  * @param length Length of the text.
  * @return Exit code of the program: 0 if the key is valid.
  */
-int run_bink1998_validate(Options *options, const char *json, int length) {
+int run_bink1998_validate(Options *options, const char *json, JsonLength length) {
     return validate_key<PIDGEN3::BINK1998>(options, json, length);
 }
 
@@ -334,6 +334,6 @@ int run_bink1998_validate(Options *options, const char *json, int length) {
  * @param length Length of the text.
  * @return Exit code of the program: 0 if the key is valid.
  */
-int run_bink2002_validate(Options *options, const char *json, int length) {
+int run_bink2002_validate(Options *options, const char *json, JsonLength length) {
     return validate_key<PIDGEN3::BINK2002>(options, json, length);
 }

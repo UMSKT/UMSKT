@@ -114,7 +114,7 @@ static int skip_value(JsonCursor *j) {
  * @param key_length Receives the key length in bytes.
  * @return 1 on success, 0 if no key is found or the key has an escape character.
  */
-static int parse_key(JsonCursor *j, const char **key, int *key_length) {
+static int parse_key(JsonCursor *j, const char **key, JsonLength *key_length) {
     const char *start;
     skip_ws(j);
     if (j->p >= j->end || *j->p != '"') {
@@ -132,7 +132,7 @@ static int parse_key(JsonCursor *j, const char **key, int *key_length) {
         return 0;
     }
     *key = start;
-    *key_length = (int)(j->p - start);
+    *key_length = (JsonLength)(j->p - start);
     j->p++;
     return 1;
 }
@@ -145,7 +145,7 @@ static int parse_key(JsonCursor *j, const char **key, int *key_length) {
  * @param wanted The string to compare with.
  * @return 1 if they are equal, 0 if they are not.
  */
-static int key_eq(const char *key, int key_length, const char *wanted) {
+static int key_eq(const char *key, JsonLength key_length, const char *wanted) {
     int i = 0;
     while (wanted[i] && i < key_length) {
         if (key[i] != wanted[i]) {
@@ -156,7 +156,7 @@ static int key_eq(const char *key, int key_length, const char *wanted) {
     return wanted[i] == 0 && i == key_length;
 }
 
-int json_object_find(const char *object, int length, const char *key, JsonSpan *value) {
+int json_object_find(const char *object, JsonLength length, const char *key, JsonSpan *value) {
     JsonCursor j;
     j.begin = object;
     j.p = object;
@@ -168,7 +168,7 @@ int json_object_find(const char *object, int length, const char *key, JsonSpan *
     j.p++;
     while (j.p < j.end) {
         const char *found;
-        int found_len;
+        JsonLength found_len;
         skip_ws(&j);
         if (j.p < j.end && *j.p == '}') {
             return 0;
@@ -188,7 +188,7 @@ int json_object_find(const char *object, int length, const char *key, JsonSpan *
                 return 0;
             }
             value->p = start;
-            value->n = (int)(j.p - start);
+            value->n = (JsonLength)(j.p - start);
             return 1;
         }
         if (!skip_value(&j)) {
@@ -202,7 +202,7 @@ int json_object_find(const char *object, int length, const char *key, JsonSpan *
     return 0;
 }
 
-int json_unquote(const JsonSpan *value, const char **text, int *length) {
+int json_unquote(const JsonSpan *value, const char **text, JsonLength *length) {
     const char *p;
     const char *end;
     if (!value || value->n < 2 || value->p[0] != '"') {
@@ -214,7 +214,7 @@ int json_unquote(const JsonSpan *value, const char **text, int *length) {
         return 0;
     }
     *text = p;
-    *length = (int)(end - p - 1);
+    *length = (JsonLength)(end - p - 1);
     return 1;
 }
 
@@ -231,7 +231,7 @@ int json_unquote(const JsonSpan *value, const char **text, int *length) {
  * @param value Receives the span of the value text.
  * @return 1 if a child is returned, 0 at the end or if the text is not valid.
  */
-static int next_member(const char *text, int length, int *cursor, int array, const char **key, int *key_length, JsonSpan *value) {
+static int next_member(const char *text, JsonLength length, JsonLength *cursor, int array, const char **key, JsonLength *key_length, JsonSpan *value) {
     JsonCursor j;
     const char *open;
     j.begin = text;
@@ -243,7 +243,7 @@ static int next_member(const char *text, int length, int *cursor, int array, con
             return 0;
         }
         j.p++;
-        *cursor = (int)(j.p - text);
+        *cursor = (JsonLength)(j.p - text);
     }
     j.p = text + *cursor;
     skip_ws(&j);
@@ -266,21 +266,21 @@ static int next_member(const char *text, int length, int *cursor, int array, con
         return 0;
     }
     value->p = open;
-    value->n = (int)(j.p - open);
+    value->n = (JsonLength)(j.p - open);
     skip_ws(&j);
     if (j.p < j.end && *j.p == ',') {
         j.p++;
     }
-    *cursor = (int)(j.p - text);
+    *cursor = (JsonLength)(j.p - text);
     return 1;
 }
 
-int json_object_next(const char *object, int length, int *cursor, const char **key, int *key_length, JsonSpan *value) {
+int json_object_next(const char *object, JsonLength length, JsonLength *cursor, const char **key, JsonLength *key_length, JsonSpan *value) {
     return next_member(object, length, cursor, 0, key, key_length, value);
 }
 
-int json_array_next(const char *array, int length, int *cursor, JsonSpan *value) {
+int json_array_next(const char *array, JsonLength length, JsonLength *cursor, JsonSpan *value) {
     const char *ignored = 0;
-    int ignored_len = 0;
+    JsonLength ignored_len = 0;
     return next_member(array, length, cursor, 1, &ignored, &ignored_len, value);
 }

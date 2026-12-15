@@ -6,5 +6,5 @@ file(READ "${INPUT}" KEYS)
 file(WRITE "${OUTPUT}" [=[extern const char umskt_keys_json[] = R"UMSKTJSON(
 ]=] "${KEYS}" [=[
 )UMSKTJSON";
-extern const int umskt_keys_json_size = (int)(sizeof(umskt_keys_json) - 1);
+extern const long umskt_keys_json_size = (long)(sizeof(umskt_keys_json) - 1);
 ]=])

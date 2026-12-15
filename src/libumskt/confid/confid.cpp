@@ -50,8 +50,8 @@ bool mixHasPrefix(ConfidMode mode) {
  * @param pid The 6-digit segment.
  * @return The 7-digit value: pid * 10 + check digit.
  */
-int calculateCheckDigit(int pid) {
-    unsigned int i = 0, j = 0, k = 0;
+DWORD calculateCheckDigit(DWORD pid) {
+    DWORD i = 0, j = 0, k = 0;
     for (j = pid; j; i += k) {
         k = j % 10;
         j /= 10;
@@ -66,7 +66,7 @@ int calculateCheckDigit(int pid) {
  * @param shift The number of bits, 1 to 31.
  * @return The rotated value.
  */
-unsigned rol(unsigned x, int shift) {
+DWORD rol(DWORD x, int shift) {
     return (x << shift) | (x >> (32 - shift));
 }
 
@@ -77,8 +77,8 @@ unsigned rol(unsigned x, int shift) {
  * @param output Receives the 20-byte digest.
  */
 void sha1SingleBlock(const unsigned char input[64], unsigned char output[20]) {
-    unsigned a = 0x67452301, b = 0xEFCDAB89, c = 0x98BADCFE, d = 0x10325476, e = 0xC3D2E1F0;
-    unsigned w[80];
+    DWORD a = 0x67452301, b = 0xEFCDAB89, c = 0x98BADCFE, d = 0x10325476, e = 0xC3D2E1F0;
+    DWORD w[80];
     size_t i;
     for (i = 0; i < 16; i++) {
         w[i] = umskt::loadBE32(input + 4 * i);
@@ -87,7 +87,7 @@ void sha1SingleBlock(const unsigned char input[64], unsigned char output[20]) {
         w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
     }
     for (i = 0; i < 80; i++) {
-        unsigned fn, k;
+        DWORD fn, k;
         if (i < 20) {
             fn = (b & c) | (~b & d);
             k = 0x5A827999;
@@ -101,7 +101,7 @@ void sha1SingleBlock(const unsigned char input[64], unsigned char output[20]) {
             fn = b ^ c ^ d;
             k = 0xCA62C1D6;
         }
-        unsigned tmp = rol(a, 5) + fn + e + w[i] + k;
+        DWORD tmp = rol(a, 5) + fn + e + w[i] + k;
         e = d;
         d = c;
         c = rol(b, 30);
@@ -220,8 +220,8 @@ void decodeIidNewVersion(const unsigned char *iid, unsigned char *hwid, int *ver
  * @param count The maximum number of digits.
  * @return The value, or 0 if the string is shorter than offset.
  */
-int decAt(const char *text, int offset, int count) {
-    int value = 0;
+DWORD decAt(const char *text, int offset, int count) {
+    DWORD value = 0;
     if (!text) {
         return 0;
     }
@@ -235,7 +235,7 @@ int decAt(const char *text, int offset, int count) {
         if (ch < '0' || ch > '9') {
             break;
         }
-        value = value * 10 + (ch - '0');
+        value = value * 10 + (DWORD)(ch - '0');
     }
     return value;
 }
@@ -472,20 +472,20 @@ int ConfirmationID::Generate(const ConfidParams &params, const char *installatio
     // ID, 8-15 product ID (low), 16 product ID (high), 17-18 key SHA-1 bits.
     QWORD hardwareId = umskt::loadLE64(installation_id);
     QWORD productIdLow = umskt::loadLE64(installation_id + 8);
-    unsigned productIdHigh = installation_id[16];
-    unsigned keySha1 = umskt::loadLE16(installation_id + 17);
-    int productID[4] = {0, 0, 0, 0};
+    DWORD productIdHigh = installation_id[16];
+    DWORD keySha1 = umskt::loadLE16(installation_id + 17);
+    DWORD productID[4] = {0, 0, 0, 0};
     int version;
 
     switch (mode) {
     case ConfidMode::Windows:
     case ConfidMode::OfficeXP:
     case ConfidMode::PlusDME:
-        productID[0] = productIdLow & ((1 << 17) - 1);
-        productID[1] = (productIdLow >> 17) & ((1 << 10) - 1);
-        productID[2] = (productIdLow >> 27) & ((1 << 24) - 1);
+        productID[0] = productIdLow & ((1ul << 17) - 1);
+        productID[1] = (productIdLow >> 17) & ((1ul << 10) - 1);
+        productID[2] = (productIdLow >> 27) & ((1ul << 24) - 1);
         version = (productIdLow >> 51) & 15;
-        productID[3] = (int)((productIdLow >> 55) | (productIdHigh << 9));
+        productID[3] = (DWORD)((productIdLow >> 55) | ((QWORD)productIdHigh << 9));
         if (!overrideVersion) {
             if (mode == ConfidMode::Windows && version != (totalCount == 41 ? 9 : 10)) {
                 return ERR_UNKNOWN_VERSION;
@@ -496,10 +496,10 @@ int ConfirmationID::Generate(const ConfidParams &params, const char *installatio
         }
         break;
     case ConfidMode::OfficeAcc:
-        productID[0] = productIdLow & ((1 << 17) - 1);
-        productID[1] = (productIdLow >> 17) & ((1 << 10) - 1);
-        productID[2] = (int)((keySha1 << 8) | productIdHigh);
-        productID[3] = (productIdLow >> 27) & ((1 << 17) - 1);
+        productID[0] = productIdLow & ((1ul << 17) - 1);
+        productID[1] = (productIdLow >> 17) & ((1ul << 10) - 1);
+        productID[2] = (keySha1 << 8) | productIdHigh;
+        productID[3] = (productIdLow >> 27) & ((1ul << 17) - 1);
         break;
     case ConfidMode::Office2K3:
     case ConfidMode::Office2K7: {

@@ -50,8 +50,8 @@ void upper_copy(char *dst, const char *src, int cap) {
  * @param out Receives the value.
  * @return 1 if one or more digits were found, else 0.
  */
-int parse_int(const char *text, int *out) {
-    int value = 0;
+int parse_int(const char *text, int32_t *out) {
+    int32_t value = 0;
     int any = 0;
     int neg = 0;
     if (!text || !*text) {
@@ -81,8 +81,8 @@ int parse_int(const char *text, int *out) {
  * @param out Receives the value.
  * @return 1 if one or more digits were found, else 0.
  */
-int parse_hex(const char *text, int *out) {
-    int value = 0;
+int parse_hex(const char *text, int32_t *out) {
+    int32_t value = 0;
     int any = 0;
     if (!text) {
         return 0;
@@ -116,7 +116,7 @@ int parse_hex(const char *text, int *out) {
  * @param length Number of characters to copy.
  * @return New buffer that the caller frees with free(), or NULL if there is no memory.
  */
-static char *span_dup(const char *text, int length) {
+static char *span_dup(const char *text, JsonLength length) {
     char *copy = (char *)malloc((size_t)length + 1);
     if (!copy) {
         return NULL;
@@ -134,7 +134,7 @@ static char *span_dup(const char *text, int length) {
  */
 char *json_string_dup(const JsonSpan *value) {
     const char *text;
-    int length;
+    JsonLength length;
     if (!json_unquote(value, &text, &length)) {
         return NULL;
     }
@@ -148,7 +148,7 @@ char *json_string_dup(const JsonSpan *value) {
  * @param length Receives the number of bytes read.
  * @return New buffer that the caller frees with free(), or NULL if the file cannot be read.
  */
-char *read_all(const char *path, int *length) {
+char *read_all(const char *path, JsonLength *length) {
     char *data;
     size_t size;
 #ifdef UMSKT_FREESTANDING
@@ -187,7 +187,7 @@ char *read_all(const char *path, int *length) {
         return NULL;
     }
     file_size = ftell(file);
-    if (file_size < 0 || file_size > 16 * 1024 * 1024) {
+    if (file_size < 0 || file_size > 16L * 1024 * 1024 || (unsigned long)file_size >= (unsigned long)SIZE_MAX) {
         fclose(file);
         return NULL;
     }
@@ -209,7 +209,7 @@ char *read_all(const char *path, int *length) {
     fclose(file);
 #endif
     data[size] = 0;
-    *length = (int)size;
+    *length = (JsonLength)size;
     return data;
 }
 
@@ -220,9 +220,10 @@ char *read_all(const char *path, int *length) {
  * @return New buffer that the caller frees with free(), or NULL if there is no embedded file or no
  *        memory.
  */
-char *read_embedded(int *length) {
+char *read_embedded(JsonLength *length) {
     char *data;
-    if (umskt_keys_json_size <= 0) {
+    // A 16-bit target with a 16-bit size_t cannot hold the whole file.
+    if (umskt_keys_json_size <= 0 || (unsigned long)umskt_keys_json_size >= (unsigned long)SIZE_MAX) {
         return NULL;
     }
     data = (char *)malloc((size_t)umskt_keys_json_size + 1);
@@ -231,7 +232,7 @@ char *read_embedded(int *length) {
     }
     memcpy(data, umskt_keys_json, (size_t)umskt_keys_json_size);
     data[umskt_keys_json_size] = 0;
-    *length = umskt_keys_json_size;
+    *length = (JsonLength)umskt_keys_json_size;
     return data;
 }
 

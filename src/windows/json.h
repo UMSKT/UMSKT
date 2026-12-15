@@ -9,9 +9,18 @@
 #ifndef UMSKT_WIN_JSON_H
 #define UMSKT_WIN_JSON_H
 
+#include <stdint.h>
+
+/**
+ * A length or offset in the JSON text. It has 32 bits on all targets, also
+ * where int has 16 bits (16-bit MS-DOS), because keys.json is larger than
+ * 64 KiB.
+ */
+typedef int32_t JsonLength;
+
 struct JsonSpan {
     const char *p;
-    int n;
+    JsonLength n;
 };
 
 /**
@@ -23,7 +32,7 @@ struct JsonSpan {
  * @param value Receives the span of the value text.
  * @return 1 if the key is found, 0 if it is not found or the text is not valid.
  */
-int json_object_find(const char *object, int length, const char *key, JsonSpan *value);
+int json_object_find(const char *object, JsonLength length, const char *key, JsonSpan *value);
 
 /**
  * Get the bytes of a JSON string value without the quotes.
@@ -35,7 +44,7 @@ int json_object_find(const char *object, int length, const char *key, JsonSpan *
  * @param length Receives the number of bytes between the quotes.
  * @return 1 if the value is a string, 0 if it is not.
  */
-int json_unquote(const JsonSpan *value, const char **text, int *length);
+int json_unquote(const JsonSpan *value, const char **text, JsonLength *length);
 
 /**
  * Get the next direct child of a JSON object.
@@ -48,7 +57,7 @@ int json_unquote(const JsonSpan *value, const char **text, int *length);
  * @param value Receives the span of the value text.
  * @return 1 if a child is returned, 0 at the end of the object or if the text is not valid.
  */
-int json_object_next(const char *object, int length, int *cursor, const char **key, int *key_length, JsonSpan *value);
+int json_object_next(const char *object, JsonLength length, JsonLength *cursor, const char **key, JsonLength *key_length, JsonSpan *value);
 
 /**
  * Get the next element of a JSON array.
@@ -59,6 +68,6 @@ int json_object_next(const char *object, int length, int *cursor, const char **k
  * @param value Receives the span of the element text.
  * @return 1 if an element is returned, 0 at the end of the array or if the text is not valid.
  */
-int json_array_next(const char *array, int length, int *cursor, JsonSpan *value);
+int json_array_next(const char *array, JsonLength length, JsonLength *cursor, JsonSpan *value);
 
 #endif

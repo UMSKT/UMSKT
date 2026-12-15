@@ -18,9 +18,9 @@
 int main(int argc, char *argv[]) {
     Options options;
     char *json = NULL;
-    int length = 0;
+    JsonLength length = 0;
     int status;
-    int bink_id = 0;
+    int32_t bink_id = 0;
     if (!parse_command_line(argc, argv, &options)) {
         out_text("error parsing command line options\n");
         show_help(argv);

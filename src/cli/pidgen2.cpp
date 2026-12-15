@@ -150,7 +150,7 @@ static int generate_pidgen2(const Options *options) {
  * @param length Not used.
  * @return Exit code of the program: 0 on success.
  */
-int run_pidgen2_generate(Options *options, const char *json, int length) {
+int run_pidgen2_generate(Options *options, const char *json, JsonLength length) {
     (void)json;
     (void)length;
     return generate_pidgen2(options);
@@ -164,7 +164,7 @@ int run_pidgen2_generate(Options *options, const char *json, int length) {
  * @param length Not used.
  * @return Exit code of the program: 0 if the key is valid.
  */
-int run_pidgen2_validate(Options *options, const char *json, int length) {
+int run_pidgen2_validate(Options *options, const char *json, JsonLength length) {
     (void)json;
     (void)length;
     return validate_pidgen2(options);

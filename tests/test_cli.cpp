@@ -158,7 +158,7 @@ TEST(CliOptions, ErrorsHelpAndVersion) {
  * character that is not a digit.
  */
 TEST(CliUtil, ParseInt) {
-    int v = 0;
+    int32_t v = 0;
     ASSERT_EQ(parse_int("640", &v), 1);
     EXPECT_EQ(v, 640);
     ASSERT_EQ(parse_int("-5", &v), 1);
@@ -174,7 +174,7 @@ TEST(CliUtil, ParseInt) {
  * parse_hex: hexadecimal without a prefix, in upper or lower case.
  */
 TEST(CliUtil, ParseHex) {
-    int v = 0;
+    int32_t v = 0;
     ASSERT_EQ(parse_hex("2E", &v), 1);
     EXPECT_EQ(v, 0x2E);
     ASSERT_EQ(parse_hex("ff", &v), 1);
@@ -202,7 +202,7 @@ TEST(CliUtil, Strings) {
  * unknown BINK gives an error.
  */
 TEST(CliKeysFile, EmbeddedCurve) {
-    int length = 0;
+    JsonLength length = 0;
     char *json = read_embedded(&length);
     ASSERT_NE(json, nullptr);
     ASSERT_GT(length, 0);
@@ -228,7 +228,7 @@ TEST(CliKeysFile, EmbeddedCurve) {
  * entry. An unknown entry gives an error.
  */
 TEST(CliKeysFile, EmbeddedActivation) {
-    int length = 0;
+    JsonLength length = 0;
     char *json = read_embedded(&length);
     ASSERT_NE(json, nullptr);
 
@@ -272,6 +272,6 @@ TEST(CliCommands, TableCoversEveryMode) {
  * read_all gives NULL for a file that does not exist.
  */
 TEST(CliKeysFile, MissingFile) {
-    int length = 0;
+    JsonLength length = 0;
     EXPECT_EQ(read_all("/nonexistent/keys.json", &length), nullptr);
 }
