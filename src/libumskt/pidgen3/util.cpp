@@ -22,12 +22,12 @@
 
 #include "PIDGEN3.h"
 
-int randomRange() {
-    return 4;  // chosen by fair dice roll
-               // guaranteed to be random
-}
-
-/* Convert data between endianness types. */
+/**
+ * Reverse the byte order of a buffer.
+ *
+ * @param data The buffer.
+ * @param length Number of bytes.
+ */
 void PIDGEN3::endian(BYTE *data, int length) {
     for (int i = 0; i < length / 2; i++) {
         BYTE temp = data[i];
@@ -36,93 +36,36 @@ void PIDGEN3::endian(BYTE *data, int length) {
     }
 }
 
-/* Initializes the elliptic curve. */
-EC_GROUP* PIDGEN3::initializeEllipticCurve(
-        const char *pSel,
-        const char *aSel,
-        const char *bSel,
-        const char *generatorXSel,
-        const char *generatorYSel,
-        const char *publicKeyXSel,
-        const char *publicKeyYSel,
-        EC_POINT *&genPoint,
-        EC_POINT *&pubPoint
-) {
-    // Initialize BIGNUM and BIGNUMCTX structures.
-    // BIGNUM - Large numbers
-    // BIGNUMCTX - Context large numbers (temporary)
-    BIGNUM *a, *b, *p, *generatorX, *generatorY, *publicKeyX, *publicKeyY;
-    BN_CTX *context;
+/**
+ * Load the curve parameters of a BINK from decimal strings.
+ */
+bool PIDGEN3::Curve::load(const char *p, const char *a, const char *b,
+                          const char *gx, const char *gy,
+                          const char *kx, const char *ky,
+                          const char *n, const char *k) {
+    // The curve is y^2 = x^3 + ax + b over GF(p).
+    if (!curve.init(umskt::BigNum::fromDecimal(p), umskt::BigNum::fromDecimal(a),
+                    umskt::BigNum::fromDecimal(b))) {
+        return false;
+    }
 
-    // We're presented with an elliptic curve, a multivariable function y(x; p; a; b), where
-    // y^2 % p = x^3 + ax + b % p.
-    a = BN_new();
-    b = BN_new();
-    p = BN_new();
+    // G is the generator and K = kG the public key. Both must be on the curve.
+    if (!generator.init(curve) || !publicKey.init(curve) ||
+        !generator.setAffine(umskt::BigNum::fromDecimal(gx), umskt::BigNum::fromDecimal(gy)) ||
+        !publicKey.setAffine(umskt::BigNum::fromDecimal(kx), umskt::BigNum::fromDecimal(ky)) ||
+        !generator.isOnCurve() || !publicKey.isOnCurve()) {
+        return false;
+    }
 
-    // Public key will consist of the resulting (x; y) values.
-    publicKeyX = BN_new();
-    publicKeyY = BN_new();
-
-    // G(x; y) is a generator function, its return value represents a point on the elliptic curve.
-    generatorX = BN_new();
-    generatorY = BN_new();
-
-    // Context variable
-    context = BN_CTX_new();
-
-    /* Public data */
-    BN_dec2bn(&p, pSel);
-    BN_dec2bn(&a, aSel);
-    BN_dec2bn(&b, bSel);
-    BN_dec2bn(&generatorX, generatorXSel);
-    BN_dec2bn(&generatorY, generatorYSel);
-
-    BN_dec2bn(&publicKeyX, publicKeyXSel);
-    BN_dec2bn(&publicKeyY, publicKeyYSel);
-
-    /* Elliptic Curve calculations. */
-    // The group is defined via Fp = all integers [0; p - 1], where p is prime.
-    // The function EC_POINT_set_affine_coordinates() sets the x and y coordinates for the point p defined over the curve given in group.
-    EC_GROUP *eCurve = EC_GROUP_new_curve_GFp(p, a, b, context);
-
-    // Create new point for the generator on the elliptic curve and set its coordinates to (genX; genY).
-    genPoint = EC_POINT_new(eCurve);
-    EC_POINT_set_affine_coordinates(eCurve, genPoint, generatorX, generatorY, context);
-
-    // Create new point for the public key on the elliptic curve and set its coordinates to (pubX; pubY).
-    pubPoint = EC_POINT_new(eCurve);
-    EC_POINT_set_affine_coordinates(eCurve, pubPoint, publicKeyX, publicKeyY, context);
-
-    // If generator and public key points are not on the elliptic curve, either the generator or the public key values are incorrect.
-    assert(EC_POINT_is_on_curve(eCurve, genPoint, context) == true);
-    assert(EC_POINT_is_on_curve(eCurve, pubPoint, context) == true);
-
-    // Cleanup
-    BN_CTX_free(context);
-    BN_free(p);
-    BN_free(a);
-    BN_free(b);
-    BN_free(generatorX);
-    BN_free(generatorY);
-    BN_free(publicKeyX);
-    BN_free(publicKeyY);
-
-    return eCurve;
+    // The order and the private key are necessary only to generate keys.
+    order = (n && *n) ? umskt::BigNum::fromDecimal(n) : umskt::BigNum();
+    privateKey = (k && *k) ? umskt::BigNum::fromDecimal(k) : umskt::BigNum();
+    return order.ok() && privateKey.ok();
 }
 
-int PIDGEN3::BN_bn2lebin(const BIGNUM *a, unsigned char *to, int tolen) {
-    if (a == nullptr || to == nullptr)
-        return 0;
-
-    int len = BN_num_bytes(a);
-
-    if (len > tolen)
-        return -1;
-
-    memset(to, 0, tolen);
-    BN_bn2bin(a, to + tolen - len);
-    
-    endian(to, tolen);
-    return len;
+/**
+ * Tell if the curve can generate keys.
+ */
+bool PIDGEN3::Curve::canGenerate() const {
+    return order.ok() && privateKey.ok() && !order.isZero() && !privateKey.isZero();
 }

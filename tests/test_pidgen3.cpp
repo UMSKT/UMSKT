@@ -27,15 +27,11 @@ static const char kKey1998[] = "7KWK79W7H4T64D6DB8V7BW7MW";
 static const char kKey2002[] = "QX7C76668GRHTTC9XXD64QKVM";
 
 /**
- * Elliptic curve objects for one BINK. The constructor loads the curve and
- * the destructor frees all objects.
+ * The PIDGEN3 curve of one BINK, loaded from test parameters.
  */
 struct LoadedCurve {
-    EC_GROUP *group;
-    EC_POINT *gen;
-    EC_POINT *pub;
-    BIGNUM *order;
-    BIGNUM *priv;
+    PIDGEN3::Curve curve;
+    bool loaded;
 
     /**
      * Load the curve, the generator, the public key, the order and the
@@ -43,22 +39,8 @@ struct LoadedCurve {
      *
      * @param c Curve parameters as decimal strings.
      */
-    explicit LoadedCurve(const TestCurve &c) : gen(0), pub(0), order(BN_new()), priv(BN_new()) {
-        group = PIDGEN3::initializeEllipticCurve(c.p, c.a, c.b, c.gx, c.gy, c.kx, c.ky, gen, pub);
-        BN_dec2bn(&order, c.n);
-        BN_dec2bn(&priv, c.priv);
-    }
-
-    /**
-     * Free all curve objects.
-     */
-    ~LoadedCurve() {
-        BN_free(order);
-        BN_free(priv);
-        EC_POINT_free(gen);
-        EC_POINT_free(pub);
-        EC_GROUP_free(group);
-    }
+    explicit LoadedCurve(const TestCurve &c)
+        : loaded(curve.load(c.p, c.a, c.b, c.gx, c.gy, c.kx, c.ky, c.n, c.priv)) {}
 };
 
 /**
@@ -104,10 +86,9 @@ UT_TEST(PIDGEN3_Base24IgnoresDashes) {
 UT_TEST(PIDGEN3_PublicKeysOnCurve) {
     LoadedCurve c2e(kBink2E);
     LoadedCurve c54(kBink54);
-    UT_EXPECT(EC_POINT_is_on_curve(c2e.group, c2e.pub, NULL) == 1);
-    UT_EXPECT(EC_POINT_is_on_curve(c2e.group, c2e.gen, NULL) == 1);
-    UT_EXPECT(EC_POINT_is_on_curve(c54.group, c54.pub, NULL) == 1);
-    UT_EXPECT(EC_POINT_is_on_curve(c54.group, c54.gen, NULL) == 1);
+    UT_EXPECT(c2e.loaded && c54.loaded);
+    UT_EXPECT(c2e.curve.publicKey.isOnCurve() && c2e.curve.generator.isOnCurve());
+    UT_EXPECT(c54.curve.publicKey.isOnCurve() && c54.curve.generator.isOnCurve());
 }
 
 /**
@@ -134,7 +115,7 @@ UT_TEST(BINK1998_ValidateKnownKey) {
     LoadedCurve c(kBink2E);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, kKey1998);
-    UT_EXPECT(PIDGEN3::BINK1998::Verify(c.group, c.gen, c.pub, key));
+    UT_EXPECT(PIDGEN3::BINK1998::Verify(c.curve, key));
 }
 
 /**
@@ -144,9 +125,9 @@ UT_TEST(BINK1998_RejectInvalidKey) {
     LoadedCurve c(kBink2E);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, "7KWK79W7H4T64D6DB8V7BW7MB");
-    UT_EXPECT(!PIDGEN3::BINK1998::Verify(c.group, c.gen, c.pub, key));
+    UT_EXPECT(!PIDGEN3::BINK1998::Verify(c.curve, key));
     copyKey(key, kKey2002);
-    UT_EXPECT(!PIDGEN3::BINK1998::Verify(c.group, c.gen, c.pub, key));
+    UT_EXPECT(!PIDGEN3::BINK1998::Verify(c.curve, key));
 }
 
 /**
@@ -156,16 +137,14 @@ UT_TEST(BINK1998_RejectInvalidKey) {
 UT_TEST(BINK1998_GenerateRoundTrip) {
     LoadedCurve c(kBink2E);
 
-    // BINK1998::Generate expects the negated private key (n - k), as cli.cpp
-    // gives it. BINK2002::Generate expects k. Stage 3 removes this difference.
-    BN_sub(c.priv, c.order, c.priv);
+    UT_EXPECT(c.loaded);
     for (int i = 0; i < kRoundTrips; i++) {
         char key[PK_LENGTH + NULL_TERMINATOR];
         DWORD wantSerial = 640000000u + (DWORD)(i * 37311);
         BOOL wantUpgrade = (i & 1);
         memset(key, 0, sizeof(key));
-        PIDGEN3::BINK1998::Generate(c.group, c.gen, c.order, c.priv, wantSerial, wantUpgrade, key);
-        UT_EXPECT(PIDGEN3::BINK1998::Verify(c.group, c.gen, c.pub, key));
+        UT_EXPECT(PIDGEN3::BINK1998::Generate(c.curve, wantSerial, wantUpgrade, key));
+        UT_EXPECT(PIDGEN3::BINK1998::Verify(c.curve, key));
 
         QWORD raw[2] = {0, 0};
         BOOL upgrade = 0;
@@ -203,7 +182,7 @@ UT_TEST(BINK2002_ValidateKnownKey) {
     LoadedCurve c(kBink54);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, kKey2002);
-    UT_EXPECT(PIDGEN3::BINK2002::Verify(c.group, c.gen, c.pub, NULL, key));
+    UT_EXPECT(PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
 }
 
 /**
@@ -213,9 +192,9 @@ UT_TEST(BINK2002_RejectInvalidKey) {
     LoadedCurve c(kBink54);
     char key[PK_LENGTH + NULL_TERMINATOR];
     copyKey(key, "QX7C76668GRHTTC9XXD64QKV7");
-    UT_EXPECT(!PIDGEN3::BINK2002::Verify(c.group, c.gen, c.pub, NULL, key));
+    UT_EXPECT(!PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
     copyKey(key, kKey1998);
-    UT_EXPECT(!PIDGEN3::BINK2002::Verify(c.group, c.gen, c.pub, NULL, key));
+    UT_EXPECT(!PIDGEN3::BINK2002::Verify(c.curve, NULL, key));
 }
 
 /**
@@ -225,6 +204,7 @@ UT_TEST(BINK2002_RejectInvalidKey) {
  */
 UT_TEST(BINK2002_GenerateRoundTrip) {
     LoadedCurve c(kBink54);
+    UT_EXPECT(c.loaded);
     const DWORD serMin = 500000, serMax = 999999;
     for (int i = 0; i < kRoundTrips; i++) {
         char key[PK_LENGTH + NULL_TERMINATOR];
@@ -232,11 +212,11 @@ UT_TEST(BINK2002_GenerateRoundTrip) {
         DWORD wantAuth = (DWORD)(i * 61) & 0x3FF;
         BOOL wantUpgrade = (i & 1);
         memset(key, 0, sizeof(key));
-        PIDGEN3::BINK2002::Generate(c.group, c.gen, c.order, c.priv, wantChannel, wantAuth, wantUpgrade,
-                                    serMin, serMax, key);
+        UT_EXPECT(PIDGEN3::BINK2002::Generate(c.curve, wantChannel, wantAuth, wantUpgrade,
+                                              serMin, serMax, key));
 
         DWORD serial = 0xFFFFFFFFu;
-        UT_EXPECT(PIDGEN3::BINK2002::Verify(c.group, c.gen, c.pub, &serial, key));
+        UT_EXPECT(PIDGEN3::BINK2002::Verify(c.curve, &serial, key));
         UT_EXPECT(serial >= serMin && serial <= serMax);
 
         QWORD raw[2] = {0, 0};

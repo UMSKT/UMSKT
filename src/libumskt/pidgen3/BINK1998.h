@@ -43,18 +43,29 @@ public:
             QWORD pSignature
     );
 
+    /**
+     * Validate a BINK1998 product key.
+     *
+     * @param curve Curve of the BINK.
+     * @param pKey Product key, 25 characters with no dashes.
+     * @return true if the key is valid for the curve.
+     */
     static bool Verify(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-            EC_POINT *publicKey,
-                char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
+            const PIDGEN3::Curve &curve,
+            const char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 
-    static void Generate(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-              BIGNUM *genOrder,
-              BIGNUM *privateKey,
+    /**
+     * Generate a BINK1998 product key.
+     *
+     * @param curve Curve of the BINK, with the order and the private key k as in keys.json.
+     * @param pSerial Serial: channel ID * 1000000 + sequence.
+     * @param pUpgrade Upgrade bit.
+     * @param pKey Receives the key: 25 characters and a terminator.
+     * @return false if the curve cannot generate keys or an operation fails.
+     */
+    static bool Generate(
+            const PIDGEN3::Curve &curve,
                DWORD pSerial,
                 BOOL pUpgrade,
                 char (&pKey)[PK_LENGTH + NULL_TERMINATOR]

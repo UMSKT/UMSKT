@@ -24,26 +24,55 @@
 #define UMSKT_PIDGEN3_H
 
 #include "../libumskt.h"
+#include "../../crypto/crypto.h"
 
 class PIDGEN3 {
 public:
     class BINK1998;
     class BINK2002;
 
+    /**
+     * The elliptic curve, the generator G, the public key K, the order n of G
+     * and the private key k of one BINK.
+     */
+    class Curve {
+    public:
+        /**
+         * Load the curve parameters from decimal strings, and check that G
+         * and K are on the curve.
+         *
+         * @param p Prime of the field.
+         * @param a Curve coefficient a.
+         * @param b Curve coefficient b.
+         * @param gx Coordinate x of the generator G.
+         * @param gy Coordinate y of the generator G.
+         * @param kx Coordinate x of the public key K.
+         * @param ky Coordinate y of the public key K.
+         * @param n Order of G. NULL or empty if not known: the curve can then only validate keys.
+         * @param k Private key. NULL or empty if not known: the curve can then only validate keys.
+         * @return false if a value is not valid or a point is not on the curve.
+         */
+        bool load(const char *p, const char *a, const char *b,
+                  const char *gx, const char *gy,
+                  const char *kx, const char *ky,
+                  const char *n, const char *k);
+
+        /**
+         * Tell if the curve can generate keys.
+         *
+         * @return true if the order and the private key are loaded.
+         */
+        bool canGenerate() const;
+
+        umskt::EllipticCurve curve;
+        umskt::EcPoint generator;
+        umskt::EcPoint publicKey;
+        umskt::BigNum order;
+        umskt::BigNum privateKey;
+    };
+
     // util.cpp
-    static int BN_bn2lebin(const BIGNUM *a, unsigned char *to, int tolen); // Hello OpenSSL developers, please tell me, where is this function at?
     static void endian(BYTE *data, int length);
-    static EC_GROUP* initializeEllipticCurve(
-            const char *pSel,
-            const char *aSel,
-            const char *bSel,
-            const char *generatorXSel,
-            const char *generatorYSel,
-            const char *publicKeyXSel,
-            const char *publicKeyYSel,
-            EC_POINT *&genPoint,
-            EC_POINT *&pubPoint
-    );
 
     // key.cpp
     static constexpr char pKeyCharset[] = "BCDFGHJKMPQRTVWXY2346789";

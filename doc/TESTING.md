@@ -11,6 +11,7 @@ The tests examine these parts of libumskt:
 | `MiniBN` | `src/crypto/mini_bn.cpp` | Decimal and byte conversion, modular arithmetic, modular square root, word division. |
 | `MiniEC` | `src/crypto/mini_ec.cpp` | Point addition and multiplication on the BINK 2E curve. |
 | `MiniSHA1` | SHA-1 | The FIPS 180 digests of `"abc"` and of the empty string. |
+| `Crypto` | `src/crypto/crypto.cpp`, `PIDGEN3::Curve` | The crypto classes: conversions, copy and move, word and modular operations, point arithmetic, SHA-1, loading a curve. |
 | `PIDGEN3` | `src/libumskt/pidgen3/key.cpp`, `util.cpp` | Base24 coding and the curve parameters. |
 | `BINK1998` | `src/libumskt/pidgen3/BINK1998.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate. |
 | `BINK2002` | `src/libumskt/pidgen3/BINK2002.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate, serial range. |

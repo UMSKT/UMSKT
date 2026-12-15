@@ -96,11 +96,7 @@ static int strip_key(const char *in_key, char out_key[PK_LENGTH]) {
  */
 int run_keys(Options *options, const char *json, int length) {
     Curve curve;
-    BIGNUM *privateKey = NULL;
-    BIGNUM *genOrder = NULL;
-    EC_POINT *genPoint = NULL;
-    EC_POINT *pubPoint = NULL;
-    EC_GROUP *eCurve = NULL;
+    PIDGEN3::Curve bink;
     char pKey[PK_LENGTH + NULL_TERMINATOR];
     int count = 0;
     int total = options->numKeys;
@@ -127,11 +123,11 @@ int run_keys(Options *options, const char *json, int length) {
         outf(" k: %s\n", curve.priv);
         out_text("\n");
     }
-    privateKey = BN_new();
-    genOrder = BN_new();
-    BN_dec2bn(&genOrder, curve.order);
-    BN_dec2bn(&privateKey, curve.priv);
-    eCurve = PIDGEN3::initializeEllipticCurve(curve.p, curve.a, curve.b, curve.gx, curve.gy, curve.kx, curve.ky, genPoint, pubPoint);
+    if (!bink.load(curve.p, curve.a, curve.b, curve.gx, curve.gy, curve.kx, curve.ky, curve.order, curve.priv)) {
+        outf("ERROR: The curve of BINK[%s] in %s is not valid\n", options->binkid, options->keysFilename);
+        curve_free(&curve);
+        return 2;
+    }
     parse_hex(options->binkid, &bink_id);
 
     if (options->applicationMode == MODE_BINK1998_GENERATE) {
@@ -139,22 +135,12 @@ int run_keys(Options *options, const char *json, int length) {
         if ((options->serialMin == options->serialMax) && options->serialSet) {
             nRaw += (DWORD)(options->serialMin % 1000000);
         } else {
-            BIGNUM *bnrand = BN_new();
-            char *cRaw;
-            int oRaw = 0;
-            UMSKT::umskt_bn_rand(bnrand, 19, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY);
-            cRaw = BN_bn2dec(bnrand);
-            if (cRaw) {
-                parse_int(cRaw, &oRaw);
-                free(cRaw);
-            }
+            int oRaw = (int)umskt::BigNum::random(19).low64();
             nRaw += (DWORD)(options->serialMin + (oRaw % (options->serialMax - options->serialMin + 1)));
-            BN_free(bnrand);
         }
         if (options->verbose) {
             print_id(&nRaw);
         }
-        BN_sub(privateKey, genOrder, privateKey);
         if (options->progress) {
             g_progress_ctx.key_index = 0;
             g_progress_ctx.key_count = (unsigned)options->numKeys;
@@ -172,12 +158,12 @@ int run_keys(Options *options, const char *json, int length) {
                 g_progress_ctx.last_percent = -1;
                 g_progress_ctx.last_phase = -1;
             }
-            PIDGEN3::BINK1998::Generate(eCurve, genPoint, genOrder, privateKey, nRaw, options->upgrade, pKey);
+            PIDGEN3::BINK1998::Generate(bink, nRaw, options->upgrade, pKey);
             if (options->progress) {
                 UMSKT::setEcProgressPhase(UMSKT_PROGRESS_VERIFY);
                 UMSKT::setMulProgress(1);
             }
-            valid = PIDGEN3::BINK1998::Verify(eCurve, genPoint, pubPoint, pKey);
+            valid = PIDGEN3::BINK1998::Verify(bink, pKey);
             if (options->progress) {
                 UMSKT::setMulProgress(0);
                 UMSKT::setProgressLabel(NULL);
@@ -225,7 +211,7 @@ int run_keys(Options *options, const char *json, int length) {
         for (i = 0; i < total; i++) {
             DWORD pAuthInfo = 0;
             int valid;
-            UMSKT::umskt_rand_bytes((BYTE *)&pAuthInfo, 4);
+            umskt::Random::bytes((BYTE *)&pAuthInfo, 4);
             pAuthInfo &= BITMASK(10);
             if (options->verbose) {
                 outf("> AuthInfo: %u\n", pAuthInfo);
@@ -235,12 +221,12 @@ int run_keys(Options *options, const char *json, int length) {
                 g_progress_ctx.last_percent = -1;
                 g_progress_ctx.last_phase = -1;
             }
-            PIDGEN3::BINK2002::Generate(eCurve, genPoint, genOrder, privateKey, (DWORD)options->channelID, pAuthInfo, options->upgrade, (DWORD)options->serialMin, (DWORD)options->serialMax, pKey);
+            PIDGEN3::BINK2002::Generate(bink, (DWORD)options->channelID, pAuthInfo, options->upgrade, (DWORD)options->serialMin, (DWORD)options->serialMax, pKey);
             if (options->progress) {
                 UMSKT::setEcProgressPhase(UMSKT_PROGRESS_VERIFY);
                 UMSKT::setMulProgress(1);
             }
-            valid = PIDGEN3::BINK2002::Verify(eCurve, genPoint, pubPoint, NULL, pKey);
+            valid = PIDGEN3::BINK2002::Verify(bink, NULL, pKey);
             if (options->progress) {
                 UMSKT::setMulProgress(0);
                 UMSKT::setProgressLabel(NULL);
@@ -277,43 +263,23 @@ int run_keys(Options *options, const char *json, int length) {
         if (!strip_key(options->keyToCheck, product_key)) {
             out_text("ERROR: Product key is in an incorrect format!\n");
             curve_free(&curve);
-            BN_free(privateKey);
-            BN_free(genOrder);
-            EC_GROUP_free(eCurve);
-            EC_POINT_free(genPoint);
-            EC_POINT_free(pubPoint);
             return 1;
         }
         print_key(product_key, 0);
         out_text("\n");
         if (options->applicationMode == MODE_BINK1998_VALIDATE) {
-            if (!PIDGEN3::BINK1998::Verify(eCurve, genPoint, pubPoint, product_key)) {
+            if (!PIDGEN3::BINK1998::Verify(bink, product_key)) {
                 out_text("ERROR: Product key is invalid! Wrong BINK ID?\n");
                 curve_free(&curve);
-                BN_free(privateKey);
-                BN_free(genOrder);
-                EC_GROUP_free(eCurve);
-                EC_POINT_free(genPoint);
-                EC_POINT_free(pubPoint);
                 return 1;
             }
-        } else if (!PIDGEN3::BINK2002::Verify(eCurve, genPoint, pubPoint, NULL, product_key)) {
+        } else if (!PIDGEN3::BINK2002::Verify(bink, NULL, product_key)) {
             out_text("ERROR: Product key is invalid! Wrong BINK ID?\n");
             curve_free(&curve);
-            BN_free(privateKey);
-            BN_free(genOrder);
-            EC_GROUP_free(eCurve);
-            EC_POINT_free(genPoint);
-            EC_POINT_free(pubPoint);
             return 1;
         }
         out_text("Key validated successfully!\n");
         curve_free(&curve);
-        BN_free(privateKey);
-        BN_free(genOrder);
-        EC_GROUP_free(eCurve);
-        EC_POINT_free(genPoint);
-        EC_POINT_free(pubPoint);
         return 0;
     }
 
@@ -323,11 +289,6 @@ int run_keys(Options *options, const char *json, int length) {
         }
         out_text("ERROR: failed to generate a valid product key\n");
         curve_free(&curve);
-        BN_free(privateKey);
-        BN_free(genOrder);
-        EC_GROUP_free(eCurve);
-        EC_POINT_free(genPoint);
-        EC_POINT_free(pubPoint);
         return 1;
     }
     if (options->verbose) {
@@ -337,11 +298,6 @@ int run_keys(Options *options, const char *json, int length) {
         out_text("\n");
     }
     curve_free(&curve);
-    BN_free(privateKey);
-    BN_free(genOrder);
-    EC_GROUP_free(eCurve);
-    EC_POINT_free(genPoint);
-    EC_POINT_free(pubPoint);
     (void)bink_id;
     return 0;
 }

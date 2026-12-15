@@ -22,18 +22,22 @@
 
 #include "PIDGEN3.h"
 
-/* Converts from CD-key to a byte sequence. */
+/**
+ * Convert a Base24 product key to a byte sequence of 16 bytes, least
+ * significant byte first.
+ *
+ * @param byteSeq Receives the 16 bytes.
+ * @param cdKey Product key. Dashes are ignored.
+ */
 void PIDGEN3::unbase24(BYTE *byteSeq, const char *cdKey) {
     BYTE pDecodedKey[PK_LENGTH + NULL_TERMINATOR]{};
-    BIGNUM *y = BN_new();
-
-    BN_zero(y);
+    umskt::BigNum y;
 
     // Remove dashes from the CD-key and put it into a Base24 byte array.
-    for (int i = 0, k = 0; i < strlen(cdKey) && k < PK_LENGTH; i++) {
+    for (size_t i = 0, k = 0; cdKey[i] && k < PK_LENGTH; i++) {
         for (int j = 0; j < 24; j++) {
             if (cdKey[i] != '-' && cdKey[i] == pKeyCharset[j]) {
-                pDecodedKey[k++] = j;
+                pDecodedKey[k++] = (BYTE)j;
                 break;
             }
         }
@@ -44,43 +48,27 @@ void PIDGEN3::unbase24(BYTE *byteSeq, const char *cdKey) {
 
     // Calculate the weighed sum of byte array elements.
     for (int i = 0; i < PK_LENGTH; i++) {
-        BN_mul_word(y, PK_LENGTH - 1);
-        BN_add_word(y, pDecodedKey[i]);
+        y.mulWord(PK_LENGTH - 1);
+        y.addWord(pDecodedKey[i]);
     }
 
-    // Acquire length.
-    int n = BN_num_bytes(y);
-
-    // Place the generated code into the byte sequence.
-    BN_bn2bin(y, byteSeq);
-    BN_free(y);
-
-    // Reverse the byte sequence.
-    endian(byteSeq, n);
+    // Place the number into the byte sequence, least significant byte first.
+    y.toBytesLE(byteSeq, 16);
 }
 
-/* Converts from byte sequence to the CD-key. */
+/**
+ * Convert a byte sequence of 16 bytes, least significant byte first, to
+ * a Base24 product key.
+ *
+ * @param cdKey Receives 25 key characters and a terminator.
+ * @param byteSeq The 16 bytes.
+ */
 void PIDGEN3::base24(char *cdKey, BYTE *byteSeq) {
-    BYTE rbyteSeq[16];
-    BIGNUM *z;
-
-    // Copy byte sequence to the reversed byte sequence.
-    memcpy(rbyteSeq, byteSeq, sizeof(rbyteSeq));
-
-    // Skip trailing zeroes and reverse y.
-    int length;
-
-    for (length = 15; rbyteSeq[length] == 0; length--);
-    endian(rbyteSeq, ++length);
-
-    // Convert reversed byte sequence to BigNum z.
-    z = BN_bin2bn(rbyteSeq, length, nullptr);
+    umskt::BigNum z = umskt::BigNum::fromBytesLE(byteSeq, 16);
 
     // 25 key characters plus the terminator. Callers pass PK_LENGTH + NULL_TERMINATOR.
     cdKey[PK_LENGTH] = 0;
 
     for (int i = 24; i >= 0; i--)
-        cdKey[i] = pKeyCharset[BN_div_word(z, 24)];
-
-    BN_free(z);
+        cdKey[i] = pKeyCharset[z.divWord(24)];
 }

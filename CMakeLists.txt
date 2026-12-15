@@ -94,7 +94,9 @@ if (UMSKT_CLANG_RETRO_DOS)
     # Without an explicit -O the i386 program is unoptimized, and DOSBox cannot
     # finish key generation in the CI time limit. Use -O2 for every build type.
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2")
+    # UMSKT does not use exceptions or RTTI. Without these flags the RAII
+    # crypto classes get SjLj unwind tables, which make the program larger.
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -fno-exceptions -fno-rtti")
     set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
     set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
     message(STATUS "[UMSKT] MS-DOS i386 build with clang-retro (DOS/32A stub)")
@@ -152,6 +154,7 @@ set(UMSKT_LIB_SOURCES
     src/crypto/mini_bn.cpp
     src/crypto/mini_ec.cpp
     src/crypto/mini_rand.cpp
+    src/crypto/crypto.cpp
     src/libumskt/libumskt.cpp
     src/libumskt/pidgen3/BINK1998.cpp
     src/libumskt/pidgen3/BINK2002.cpp

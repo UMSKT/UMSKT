@@ -11,6 +11,7 @@
 add_executable(umskt_tests
     test_main.cpp
     test_mini_bn.cpp
+    test_crypto.cpp
     test_pidgen3.cpp
     test_confid.cpp
 )
@@ -18,6 +19,6 @@ add_executable(umskt_tests
 target_link_libraries(umskt_tests PRIVATE umskt_core)
 target_include_directories(umskt_tests PRIVATE "${CMAKE_SOURCE_DIR}/src")
 
-foreach (UMSKT_TEST_GROUP MiniBN MiniEC MiniSHA1 PIDGEN3 BINK1998 BINK2002 ConfID)
+foreach (UMSKT_TEST_GROUP MiniBN MiniEC MiniSHA1 Crypto PIDGEN3 BINK1998 BINK2002 ConfID)
     add_test(NAME ${UMSKT_TEST_GROUP} COMMAND umskt_tests ${UMSKT_TEST_GROUP})
 endforeach()

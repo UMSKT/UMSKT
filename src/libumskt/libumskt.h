@@ -81,10 +81,6 @@ public:
     static const char *getProgressLabel(void);
     static void suspendProgressLine(void);
     static void reportProgress(int phase, unsigned current, unsigned total);
-
-    // RNG utility functions
-    static int umskt_rand_bytes(unsigned char *buf, int num);
-    static int umskt_bn_rand(BIGNUM *rnd, int bits, int top, int bottom);
 };
 
 #endif //UMSKT_LIBUMSKT_H

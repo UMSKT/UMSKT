@@ -70,15 +70,37 @@ void PIDGEN3::BINK1998::Pack(
     pRaw[1] = NEXTSNBITS(pSignature, 51, 5);
 }
 
-/* Verifies a Windows XP-like Product Key. */
-bool PIDGEN3::BINK1998::Verify(
-        EC_GROUP *eCurve,
-        EC_POINT *basePoint,
-        EC_POINT *publicKey,
-            char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
-) {
-    BN_CTX *numContext = BN_CTX_new();
+/**
+ * Assemble the SHA-1 message of BINK1998 (pData || P.x || P.y) and return
+ * the 28-bit hash of it.
+ *
+ * @param pData Serial and upgrade bit: pSerial << 1 | pUpgrade.
+ * @param x Coordinate x of the point.
+ * @param y Coordinate y of the point.
+ * @return The hash: bits 4 to 31 of the first digest word.
+ */
+static DWORD hashPoint(DWORD pData, const umskt::BigNum &x, const umskt::BigNum &y) {
+    BYTE msgDigest[SHA_DIGEST_LENGTH]{},
+         msgBuffer[SHA_MSG_LENGTH_XP]{};
 
+    memcpy(&msgBuffer[0], &pData, 4);
+    x.toBytesLE(&msgBuffer[4], FIELD_BYTES);
+    y.toBytesLE(&msgBuffer[4 + FIELD_BYTES], FIELD_BYTES);
+
+    // hash = SHA1(pSerial || P.x || P.y)
+    umskt::Sha1::digest(msgBuffer, SHA_MSG_LENGTH_XP, msgDigest);
+
+    // Translate the byte digest into a 32-bit integer and truncate it to 28 bits.
+    return BYDWORD(msgDigest) >> 4 & BITMASK(28);
+}
+
+/**
+ * Validate a Windows XP-like product key.
+ */
+bool PIDGEN3::BINK1998::Verify(
+        const PIDGEN3::Curve &curve,
+        const char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
+) {
     QWORD pRaw[2]{},
           pSignature;
 
@@ -118,82 +140,44 @@ bool PIDGEN3::BINK1998::Verify(
      *
      */
 
-    BIGNUM *e = BN_lebin2bn((BYTE *)&pHash, sizeof(pHash), nullptr),
-           *s = BN_lebin2bn((BYTE *)&pSignature, sizeof(pSignature), nullptr),
-           *x = BN_new(),
-           *y = BN_new();
+    umskt::BigNum e = umskt::BigNum::fromBytesLE((BYTE *)&pHash, sizeof(pHash)),
+                  s = umskt::BigNum::fromBytesLE((BYTE *)&pSignature, sizeof(pSignature)),
+                  x, y;
 
-    // Create 2 points on the elliptic curve.
-    EC_POINT *t = EC_POINT_new(eCurve);
-    EC_POINT *p = EC_POINT_new(eCurve);
+    umskt::EcPoint t(curve.curve), p(curve.curve);
 
     // t = sG
     UMSKT::setProgressLabel("s*G");
     UMSKT::setEcProgressPhase(UMSKT_PROGRESS_VERIFY);
-    EC_POINT_mul(eCurve, t, nullptr, basePoint, s, numContext);
+    bool ok = t.multiply(curve.generator, s);
 
     // P = eK
     UMSKT::setProgressLabel("e*K");
-    EC_POINT_mul(eCurve, p, nullptr, publicKey, e, numContext);
+    ok = ok && p.multiply(curve.publicKey, e);
     UMSKT::setProgressLabel(NULL);
 
-    // P += t
-    EC_POINT_add(eCurve, p, t, p, numContext);
-
-    // x = P.x; y = P.y;
-    EC_POINT_get_affine_coordinates(eCurve, p, x, y, numContext);
-
-    BYTE    msgDigest[SHA_DIGEST_LENGTH]{},
-            msgBuffer[SHA_MSG_LENGTH_XP]{},
-            xBin[FIELD_BYTES]{},
-            yBin[FIELD_BYTES]{};
-
-    // Convert resulting point coordinates to bytes.
-    BN_bn2lebin(x, xBin, FIELD_BYTES);
-    BN_bn2lebin(y, yBin, FIELD_BYTES);
-
-    // Assemble the SHA message.
-    memcpy((void *)&msgBuffer[0], (void *)&pData, 4);
-    memcpy((void *)&msgBuffer[4], (void *)xBin, FIELD_BYTES);
-    memcpy((void *)&msgBuffer[4 + FIELD_BYTES], (void *)yBin, FIELD_BYTES);
-
-    // compHash = SHA1(pSerial || P.x || P.y)
-    SHA1(msgBuffer, SHA_MSG_LENGTH_XP, msgDigest);
-
-    // Translate the byte digest into a 32-bit integer - this is our computed hash.
-    // Truncate the hash to 28 bits.
-    DWORD compHash = BYDWORD(msgDigest) >> 4 & BITMASK(28);
-
-    BN_free(e);
-    BN_free(s);
-    BN_free(x);
-    BN_free(y);
-
-    BN_CTX_free(numContext);
-
-    EC_POINT_free(t);
-    EC_POINT_free(p);
+    // P += t; x = P.x; y = P.y
+    ok = ok && p.add(t, p) && p.getAffine(x, y);
+    if (!ok) {
+        return false;
+    }
 
     // If the computed hash checks out, the key is valid.
-    return compHash == pHash;
+    return hashPoint(pData, x, y) == pHash;
 }
 
-/* Generates a Windows XP-like Product Key. */
-void PIDGEN3::BINK1998::Generate(
-        EC_GROUP *eCurve,
-        EC_POINT *basePoint,
-          BIGNUM *genOrder,
-          BIGNUM *privateKey,
+/**
+ * Generate a Windows XP-like product key.
+ */
+bool PIDGEN3::BINK1998::Generate(
+        const PIDGEN3::Curve &curve,
            DWORD pSerial,
             BOOL pUpgrade,
             char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
 ) {
-    BN_CTX *numContext = BN_CTX_new();
-
-    BIGNUM *c = BN_new(),
-           *s = BN_new(),
-           *x = BN_new(),
-           *y = BN_new();
+    if (!curve.canGenerate()) {
+        return false;
+    }
 
     QWORD pRaw[2]{},
           pSignature = 0;
@@ -202,13 +186,19 @@ void PIDGEN3::BINK1998::Generate(
     DWORD pData = pSerial << 1 | pUpgrade;
     int tries = 0;
 
+    // keys.json holds k with K = kG. Verify computes P = sG + eK, so
+    // P = R needs s = c - ek (mod n): the signature uses n - k.
+    umskt::BigNum negKey(curve.order);
+    if (!negKey.sub(curve.privateKey)) {
+        return false;
+    }
+
     // One random scalar. Further candidates are c+1, c+2, ... so each extra
     // attempt adds G instead of multiplying the curve again. About 1 in 512
     // signatures fit in 55 bits, and a 386 cannot afford hundreds of multiplications.
-    EC_POINT *r = EC_POINT_new(eCurve);
-    unsigned mul_bits;
-    UMSKT::umskt_bn_rand(c, FIELD_BITS, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY);
-    mul_bits = (unsigned)BN_num_bits(c);
+    umskt::BigNum c = umskt::BigNum::random(FIELD_BITS), s, x, y;
+    umskt::EcPoint r(curve.curve);
+    unsigned mul_bits = (unsigned)c.numBits();
     if (mul_bits == 0) {
         mul_bits = 1;
     }
@@ -216,36 +206,22 @@ void PIDGEN3::BINK1998::Generate(
     UMSKT::setEcProgressPhase(UMSKT_PROGRESS_MUL);
     UMSKT::reportProgress(UMSKT_PROGRESS_MUL, 0, mul_bits);
     UMSKT::setMulProgress(1);
-    EC_POINT_mul(eCurve, r, nullptr, basePoint, c, numContext);
+    bool ok = r.multiply(curve.generator, c);
     UMSKT::setMulProgress(0);
     UMSKT::setProgressLabel(NULL);
+    if (!ok) {
+        return false;
+    }
     UMSKT::reportProgress(UMSKT_PROGRESS_GEN, 0, 4096u);
 
     do {
         UMSKT::reportProgress(UMSKT_PROGRESS_GEN, (unsigned)tries + 1u, 4096u);
-        // x = R.x; y = R.y;
-        EC_POINT_get_affine_coordinates(eCurve, r, x, y, numContext);
 
-        BYTE    msgDigest[SHA_DIGEST_LENGTH]{},
-                msgBuffer[SHA_MSG_LENGTH_XP]{},
-                xBin[FIELD_BYTES]{},
-                yBin[FIELD_BYTES]{};
-
-        // Convert coordinates to bytes.
-        BN_bn2lebin(x, xBin, FIELD_BYTES);
-        BN_bn2lebin(y, yBin, FIELD_BYTES);
-
-        // Assemble the SHA message.
-        memcpy((void *)&msgBuffer[0], (void *)&pData, 4);
-        memcpy((void *)&msgBuffer[4], (void *)xBin, FIELD_BYTES);
-        memcpy((void *)&msgBuffer[4 + FIELD_BYTES], (void *)yBin, FIELD_BYTES);
-
-        // pHash = SHA1(pSerial || R.x || R.y)
-        SHA1(msgBuffer, SHA_MSG_LENGTH_XP, msgDigest);
-
-        // Translate the byte digest into a 32-bit integer - this is our computed pHash.
-        // Truncate the pHash to 28 bits.
-        DWORD pHash = BYDWORD(msgDigest) >> 4 & BITMASK(28);
+        // x = R.x; y = R.y; pHash = SHA1(pSerial || R.x || R.y)
+        if (!r.getAffine(x, y)) {
+            return false;
+        }
+        DWORD pHash = hashPoint(pData, x, y);
 
         /*
          *
@@ -254,7 +230,7 @@ void PIDGEN3::BINK1998::Generate(
          *  e = Hash
          *  s = Signature
          *  n = Order of G
-         *  k = Private Key
+         *  k = Private Key from keys.json (K = kG)
          *
          * Points:
          *  G(x, y) = Generator (Base Point)
@@ -262,22 +238,19 @@ void PIDGEN3::BINK1998::Generate(
          *  K(x, y) = Public Key
          *
          * We need to find the signature s that satisfies the equation with a given hash:
-         *  P = sG + eK
-         *  s = ek + c (mod n) <- computation optimization
+         *  P = sG + eK = R
+         *  s = c - ek = (n - k)e + c (mod n)
          */
 
-        // s = ek;
-        BN_copy(s, privateKey);
-        BN_mul_word(s, pHash);
-
-        // s += c (mod n)
-        BN_mod_add(s, s, c, genOrder, numContext);
+        // s = (n - k)e + c (mod n)
+        s = negKey;
+        if (!s.mulWord(pHash) || !s.modAdd(c, curve.order)) {
+            return false;
+        }
 
         // Low 64 bits only. The scalar is wider than this field, and the
         // destination is an 8-byte QWORD.
-        BN_mask_bits(s, 64);
-        pSignature = 0;
-        BN_bn2lebinpad(s, (BYTE *)&pSignature, (int)sizeof(pSignature));
+        pSignature = s.low64();
         tries++;
         UMSKT::reportProgress(UMSKT_PROGRESS_GEN, (unsigned)tries, 4096u);
 
@@ -291,24 +264,15 @@ void PIDGEN3::BINK1998::Generate(
             UMSKT::debugf("      Hash: 0x%08x\n", (unsigned)pHash);
             UMSKT::debugf(" Signature: 0x%08llx\n", (unsigned long long)pSignature);
             UMSKT::debugf("\n");
-        } else {
-            EC_POINT_add(eCurve, r, r, basePoint, numContext);
-            BN_add_word(c, 1);
+        } else if (!r.add(r, curve.generator) || !c.addWord(1)) {
+            return false;
         }
     } while (tries < 4096 && pSignature > BITMASK(55));
     // ↑ ↑ ↑
     // The signature can't be longer than 55 bits, else it will
     // make the CD-key longer than 25 characters.
 
-    EC_POINT_free(r);
-
     // Convert bytecode to Base24 CD-key.
     base24(pKey, (BYTE *)pRaw);
-
-    BN_free(c);
-    BN_free(s);
-    BN_free(x);
-    BN_free(y);
-
-    BN_CTX_free(numContext);
+    return pSignature <= BITMASK(55);
 }

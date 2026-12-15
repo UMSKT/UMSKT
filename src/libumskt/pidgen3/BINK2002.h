@@ -45,19 +45,34 @@ public:
             DWORD pAuthInfo
     );
 
+    /**
+     * Validate a BINK2002 product key.
+     *
+     * @param curve Curve of the BINK.
+     * @param pSerial Receives the serial of the key, if not NULL.
+     * @param cdKey Product key, 25 characters with no dashes.
+     * @return true if the key is valid for the curve.
+     */
     static bool Verify(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-            EC_POINT *publicKey,
+            const PIDGEN3::Curve &curve,
                DWORD *pSerial,
-                char (&cdKey)[PK_LENGTH + NULL_TERMINATOR]
+                const char (&cdKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 
-    static void Generate(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-              BIGNUM *genOrder,
-              BIGNUM *privateKey,
+    /**
+     * Generate a BINK2002 product key.
+     *
+     * @param curve Curve of the BINK, with the order and the private key.
+     * @param pChannelID Channel ID.
+     * @param pAuthInfo AuthInfo value (10 bits).
+     * @param pUpgrade Upgrade bit.
+     * @param serMin Lowest serial that is accepted.
+     * @param serMax Highest serial that is accepted.
+     * @param pKey Receives the key: 25 characters and a terminator.
+     * @return false if the curve cannot generate keys or an operation fails.
+     */
+    static bool Generate(
+            const PIDGEN3::Curve &curve,
                DWORD pChannelID,
                DWORD pAuthInfo,
                 BOOL pUpgrade,
