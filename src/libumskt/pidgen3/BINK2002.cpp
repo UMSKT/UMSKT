@@ -34,66 +34,49 @@
  *
  * Bit layout: upgrade [0], channel ID [1..10], hash [11..41],
  * signature [42..103], AuthInfo [104..113].
- *
- * @param pRaw The raw key value, 2 quad-words, least significant first.
- * @param pUpgrade Receives the upgrade bit.
- * @param pChannelID Receives the 10-bit channel ID.
- * @param pHash Receives the 31-bit hash.
- * @param pSignature Receives the 62-bit signature.
- * @param pAuthInfo Receives the 10-bit AuthInfo value.
  */
-void PIDGEN3::BINK2002::Unpack(
-        QWORD (&pRaw)[2],
-         BOOL &pUpgrade,
-        DWORD &pChannelID,
-        DWORD &pHash,
-        QWORD &pSignature,
-        DWORD &pAuthInfo
-) {
+void PIDGEN3::BINK2002::Unpack(const RawKey &pRaw, Fields &f) {
     // We're assuming that the quantity of information within the product key is at most 114 bits.
     // log2(24^25) = 114.
 
     // Upgrade = Bit 0
-    pUpgrade = FIRSTNBITS(pRaw[0], 1);
+    f.upgrade = (BOOL)FIRSTNBITS(pRaw[0], 1);
 
     // Channel ID = Bits [1..10] -> 10 bits
-    pChannelID = NEXTSNBITS(pRaw[0], 10, 1);
+    f.channelID = (DWORD)NEXTSNBITS(pRaw[0], 10, 1);
 
     // Hash = Bits [11..41] -> 31 bits
-    pHash = NEXTSNBITS(pRaw[0], 31, 11);
+    f.hash = (DWORD)NEXTSNBITS(pRaw[0], 31, 11);
 
     // Signature = Bits [42..103] -> 62 bits
     // The quad-word signature overlaps AuthInfo in bits 104 and 105,
     // hence Microsoft employs a secret technique called: Signature = HIDWORD(Signature) >> 2 | LODWORD(Signature)
-    pSignature = NEXTSNBITS(pRaw[1], 30, 10) << 32 | FIRSTNBITS(pRaw[1], 10) << 22 | NEXTSNBITS(pRaw[0], 22, 42);
+    f.signature = NEXTSNBITS(pRaw[1], 30, 10) << 32 | FIRSTNBITS(pRaw[1], 10) << 22 | NEXTSNBITS(pRaw[0], 22, 42);
 
     // AuthInfo = Bits [104..113] -> 10 bits
-    pAuthInfo = NEXTSNBITS(pRaw[1], 10, 40);
+    f.authInfo = (DWORD)NEXTSNBITS(pRaw[1], 10, 40);
+
+    f.serial = 0;
 }
 
 /**
  * Join the fields of a BINK2002 (Windows Server 2003 type) product key into raw bits.
- *
- * This is the opposite of Unpack.
- *
- * @param pRaw Receives the raw key value, 2 quad-words, least significant first.
- * @param pUpgrade The upgrade bit.
- * @param pChannelID The 10-bit channel ID.
- * @param pHash The 31-bit hash.
- * @param pSignature The 62-bit signature.
- * @param pAuthInfo The 10-bit AuthInfo value.
  */
-void PIDGEN3::BINK2002::Pack(
-        QWORD (&pRaw)[2],
-         BOOL pUpgrade,
-        DWORD pChannelID,
-        DWORD pHash,
-        QWORD pSignature,
-        DWORD pAuthInfo
-) {
+void PIDGEN3::BINK2002::Pack(RawKey &pRaw, const Fields &f) {
     // AuthInfo [113..104] <- Signature [103..42] <- Hash [41..11] <- Channel ID [10..1] <- Upgrade [0]
-    pRaw[0] = FIRSTNBITS(pSignature, 22) << 42 | (QWORD)pHash << 11 | pChannelID << 1 | pUpgrade;
-    pRaw[1] = FIRSTNBITS(pAuthInfo, 10) << 40 | NEXTSNBITS(pSignature, 40, 22);
+    pRaw[0] = FIRSTNBITS(f.signature, 22) << 42 | (QWORD)f.hash << 11 |
+              (QWORD)f.channelID << 1 | (QWORD)(f.upgrade ? 1 : 0);
+    pRaw[1] = FIRSTNBITS(f.authInfo, 10) << 40 | NEXTSNBITS(f.signature, 40, 22);
+}
+
+/**
+ * Get the data segment of a key: channel ID and upgrade bit.
+ *
+ * @param f The fields.
+ * @return channelID << 1 | upgrade.
+ */
+static DWORD dataOf(const PIDGEN3::BINK2002::Fields &f) {
+    return f.channelID << 1 | (f.upgrade ? 1u : 0u);
 }
 
 /**
@@ -154,6 +137,49 @@ static DWORD serialOf(const BYTE (&msgDigest)[SHA_DIGEST_LENGTH]) {
 }
 
 /**
+ * Get the hash (31 bits) from the digest of hashPoint().
+ *
+ * @param msgDigest The digest.
+ * @return The hash.
+ */
+static DWORD hashOf(const BYTE (&msgDigest)[SHA_DIGEST_LENGTH]) {
+    return BYDWORD(msgDigest) & BITMASK(31);
+}
+
+/**
+ * Get the scalars of the validation: e = the intermediate signature, s = signature.
+ */
+bool PIDGEN3::BINK2002::verifyScalars(const Fields &f, umskt::BigNum &e, umskt::BigNum &s) {
+    // e = SHA1(5D || Channel ID || Hash || AuthInfo || 00 00)
+    e = umskt::BigNum::fromUint64(intermediateSignature(dataOf(f), f.hash, f.authInfo));
+    s = umskt::BigNum::fromUint64(f.signature);
+    return e.ok() && s.ok();
+}
+
+/**
+ * Do the hash check of the validation point, and set the serial.
+ */
+bool PIDGEN3::BINK2002::checkPoint(Fields &f, const umskt::BigNum &x, const umskt::BigNum &y) {
+    // compHash = SHA1(79 || Channel ID || p.x || p.y)
+    BYTE msgDigest[SHA_DIGEST_LENGTH]{};
+    hashPoint(dataOf(f), x, y, msgDigest);
+    f.serial = serialOf(msgDigest);
+    return hashOf(msgDigest) == f.hash;
+}
+
+/**
+ * Write the fields to the debug output.
+ */
+void PIDGEN3::BINK2002::describe(const Fields &f) {
+    UMSKT::debugf("   Upgrade: 0x%08x\n", (unsigned)f.upgrade);
+    UMSKT::debugf("Channel ID: 0x%08x\n", (unsigned)f.channelID);
+    UMSKT::debugf("      Hash: 0x%08x\n", (unsigned)f.hash);
+    UMSKT::debugf(" Signature: 0x%08llx\n", (unsigned long long)f.signature);
+    UMSKT::debugf("  AuthInfo: 0x%08x\n", (unsigned)f.authInfo);
+    UMSKT::debugf("    Serial: %06u\n", (unsigned)f.serial);
+}
+
+/**
  * Validate a Windows Server 2003-like product key.
  */
 bool PIDGEN3::BINK2002::Verify(
@@ -161,97 +187,28 @@ bool PIDGEN3::BINK2002::Verify(
            DWORD *pSerial,
             const char (&cdKey)[PK_LENGTH + NULL_TERMINATOR]
 ) {
-    QWORD bKey[2]{},
-          pSignature = 0;
-
-    DWORD pData,
-          pChannelID,
-          pHash,
-          pAuthInfo;
-
-    BOOL  pUpgrade;
-
-    // Convert Base24 CD-key to bytecode.
-    unbase24(bKey, cdKey);
-
-    // Extract product key segments from bytecode.
-    Unpack(bKey, pUpgrade, pChannelID, pHash, pSignature, pAuthInfo);
-
-    pData = pChannelID << 1 | pUpgrade;
-
-    // e = SHA1(5D || Channel ID || Hash || AuthInfo || 00 00)
-    QWORD iSignature = intermediateSignature(pData, pHash, pAuthInfo);
-
-    /*
-     *
-     * Scalars:
-     *  e = Hash
-     *  s = Schnorr Signature
-     *
-     * Points:
-     *  G(x, y) = Generator (Base Point)
-     *  K(x, y) = Public Key
-     *
-     * Equation:
-     *  P = s(sG + eK)
-     *
-     */
-
-    umskt::BigNum e = umskt::BigNum::fromUint64(iSignature),
-                  s = umskt::BigNum::fromUint64(pSignature),
-                  x, y;
-
-    umskt::EcPoint p(curve.curve), t(curve.curve);
-
-    // t = sG
-    UMSKT::setProgressLabel("s*G");
-    UMSKT::setEcProgressPhase(UMSKT_PROGRESS_VERIFY);
-    bool ok = t.multiply(curve.generator, s);
-
-    // p = eK
-    UMSKT::setProgressLabel("e*K");
-    ok = ok && p.multiply(curve.publicKey, e);
-
-    // p += t
-    ok = ok && p.add(t, p);
-
-    // p *= s
-    UMSKT::setProgressLabel("s*P");
-    ok = ok && p.multiply(p, s);
-    UMSKT::setProgressLabel(NULL);
-
-    // x = p.x; y = p.y;
-    ok = ok && p.getAffine(x, y);
-    if (!ok) {
-        return false;
+    Fields f{};
+    bool valid = Scheme::Verify(curve, cdKey, &f);
+    if (pSerial != nullptr) {
+        *pSerial = f.serial;
     }
-
-    // compHash = SHA1(79 || Channel ID || p.x || p.y)
-    BYTE msgDigest[SHA_DIGEST_LENGTH]{};
-    hashPoint(pData, x, y, msgDigest);
-
-    DWORD serial = serialOf(msgDigest);
-    if (pSerial != nullptr) *pSerial = serial;
-
-    UMSKT::debugf("Validation results:\n");
-    UMSKT::debugf("   Upgrade: 0x%08x\n", (unsigned)pUpgrade);
-    UMSKT::debugf("Channel ID: 0x%08x\n", (unsigned)pChannelID);
-    UMSKT::debugf("      Hash: 0x%08x\n", (unsigned)pHash);
-    UMSKT::debugf(" Signature: 0x%08llx\n", (unsigned long long)pSignature);
-    UMSKT::debugf("  AuthInfo: 0x%08x\n", (unsigned)pAuthInfo);
-    UMSKT::debugf("    Serial: %06u\n", (unsigned)serial);
-    UMSKT::debugf("\n");
-
-    // Translate the byte digest into a 32-bit integer - this is our computed hash.
-    // Truncate the hash to 31 bits.
-    DWORD compHash = BYDWORD(msgDigest) & BITMASK(31);
-
-    // If the computed hash checks out, the key is valid.
-    return compHash == pHash;
+    return valid;
 }
 
 /**
  * Generate a Windows Server 2003-like product key.
+ *
+ * Scalars: c = random multiplier, e = intermediate signature, s = signature,
+ * n = order of G, k = private key. Points: G = generator, R = cG,
+ * K = public key.
+ *
+ * Equation:
+ *  s(sG + eK) = R (mod p)
+ *  K = kG and R = cG: s(s + ek)G = cG (mod p)
+ *  G cancels out, the scalar arithmetic shrinks to order n:
+ *  s(s + ek) = c (mod n)
+ *  s² + (ek)s - c = 0 (mod n), a quadratic equation in s:
+ *  s = (-ek ± √((ek)² + 4c)) / 2 (mod n)
  */
 bool PIDGEN3::BINK2002::Generate(
         const PIDGEN3::Curve &curve,
@@ -262,164 +219,67 @@ bool PIDGEN3::BINK2002::Generate(
            DWORD serMax,
             char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
 ) {
-    if (!curve.canGenerate()) {
-        return false;
-    }
+    Fields f{pUpgrade, pChannelID, 0, 0, pAuthInfo, 0};
+    const DWORD pData = dataOf(f);
+    umskt::BigNum c4, e, s;
 
-    QWORD pRaw[2]{},
-          pSignature = 0;
-    int tries = 0;
-
-    // Data segment of the RPK.
-    DWORD pData = pChannelID << 1 | pUpgrade;
-
-    bool noSquare = true;
-    bool serialInRange = false;
-
-    // One random scalar. Further candidates are c+1, c+2, ... so each extra
-    // attempt adds G instead of multiplying the curve again.
-    umskt::BigNum c = umskt::BigNum::random(FIELD_BITS_2003), c4, e, s, x, y;
-    umskt::EcPoint r(curve.curve);
-    unsigned mul_bits = (unsigned)c.numBits();
-    if (mul_bits == 0) {
-        mul_bits = 1;
-    }
-    UMSKT::setProgressLabel("R=c*G");
-    UMSKT::setEcProgressPhase(UMSKT_PROGRESS_MUL);
-    UMSKT::reportProgress(UMSKT_PROGRESS_MUL, 0, mul_bits);
-    UMSKT::setMulProgress(1);
-    bool ok = r.multiply(curve.generator, c);
-    UMSKT::setMulProgress(0);
-    UMSKT::setProgressLabel(NULL);
-    if (!ok) {
-        return false;
-    }
-    UMSKT::reportProgress(UMSKT_PROGRESS_GEN, 0, 4096u);
-
-    do {
-        UMSKT::reportProgress(UMSKT_PROGRESS_GEN, (unsigned)tries + 1u, 4096u);
-
-        // x = R.x; y = R.y; digest = SHA1(79 || Channel ID || R.x || R.y)
-        if (!r.getAffine(x, y)) {
-            return false;
-        }
+    return search(curve, f, pKey, [&](const umskt::BigNum &c, const umskt::BigNum &x,
+                                      const umskt::BigNum &y, Fields &out) {
+        // digest = SHA1(79 || Channel ID || R.x || R.y)
         BYTE msgDigest[SHA_DIGEST_LENGTH]{};
         hashPoint(pData, x, y, msgDigest);
 
         // Derive serial value from byte digest and do bounds checks.
         // This is important in some cases since serial can technically exceed 999999, affecting the derived Channel ID.
-        DWORD serial = serialOf(msgDigest);
-        serialInRange = (serial >= serMin) && (serial <= serMax);
-        if (!serialInRange) {
-            noSquare = true;
-            tries++;
-            UMSKT::reportProgress(UMSKT_PROGRESS_GEN, (unsigned)tries, 4096u);
-            if (tries < 4096 && (!r.add(r, curve.generator) || !c.addWord(1))) {
-                return false;
-            }
-            continue;
+        out.serial = serialOf(msgDigest);
+        if (out.serial < serMin || out.serial > serMax) {
+            return Attempt::Skip;
         }
-
-        // Translate the byte digest into a 32-bit integer - this is our computed hash.
-        // Truncate the hash to 31 bits.
-        DWORD pHash = BYDWORD(msgDigest) & BITMASK(31);
+        out.hash = hashOf(msgDigest);
 
         // e = SHA1(5D || Channel ID || Hash || AuthInfo || 00 00)
-        QWORD iSignature = intermediateSignature(pData, pHash, pAuthInfo);
-        e = umskt::BigNum::fromUint64(iSignature);
-
-        /*
-         *
-         * Scalars:
-         *  c = Random multiplier
-         *  e = Intermediate Signature
-         *  s = Signature
-         *  n = Order of G
-         *  k = Private Key
-         *
-         * Points:
-         *  G(x, y) = Generator (Base Point)
-         *  R(x, y) = Random derivative of the generator
-         *  K(x, y) = Public Key
-         *
-         * Equation:
-         *  s(sG + eK) = R (mod p)
-         *  ↓ K = kG; R = cG ↓
-         *
-         *  s(sG + ekG) = cG (mod p)
-         *  s(s + ek)G = cG (mod p)
-         *  ↓ G cancels out, the scalar arithmetic shrinks to order n ↓
-         *
-         *  s(s + ek) = c (mod n)
-         *  s² + (ek)s - c = 0 (mod n)
-         *  ↓ This is a quadratic equation in respect to the signature ↓
-         *
-         *  s = (-ek ± √((ek)² + 4c)) / 2 (mod n)
-         */
+        e = umskt::BigNum::fromUint64(intermediateSignature(pData, out.hash, out.authInfo));
 
         // e = ek (mod n); s = (ek)² (mod n)
         if (!e.modMul(curve.privateKey, curve.order)) {
-            return false;
+            return Attempt::Fail;
         }
         s = e;
         if (!s.modSqr(curve.order)) {
-            return false;
+            return Attempt::Fail;
         }
 
         // s += 4c. c4 is a copy: c stays the scalar of R for the next step.
         c4 = c;
         if (!c4.shiftLeft(2) || !s.add(c4)) {
-            return false;
+            return Attempt::Fail;
         }
 
         // Around half of numbers modulo a prime are not squares, so the square
         // root fails about half of the times. Then the next candidate is used.
         // s = √((ek)² + 4c (mod n))
-        noSquare = !s.modSqrt(curve.order);
+        bool noSquare = !s.modSqrt(curve.order);
 
         // s = -ek + √((ek)² + 4c) (mod n)
         if (!s.modSub(e, curve.order)) {
-            return false;
+            return Attempt::Fail;
         }
 
         // If s is odd, add order to it. The order is a prime, so it can't be even.
         // s = -ek + √((ek)² + 4c) + n
         if (s.isOdd() && !s.add(curve.order)) {
-            return false;
+            return Attempt::Fail;
         }
 
         // s /= 2 (s >>= 1)
         if (!s.shiftRight1()) {
-            return false;
+            return Attempt::Fail;
         }
 
         // Low 64 bits only. The scalar is wider than this field, and the
-        // destination is an 8-byte QWORD.
-        pSignature = s.low64();
-        tries++;
-        UMSKT::reportProgress(UMSKT_PROGRESS_GEN, (unsigned)tries, 4096u);
-
-        // Pack product key.
-        Pack(pRaw, pUpgrade, pChannelID, pHash, pSignature, pAuthInfo);
-
-        if (!(tries < 4096 && (pSignature > BITMASK(62) || noSquare || !serialInRange))) {
-            UMSKT::debugf("Generation results:\n");
-            UMSKT::debugf("   Upgrade: 0x%08x\n", (unsigned)pUpgrade);
-            UMSKT::debugf("Channel ID: 0x%08x\n", (unsigned)pChannelID);
-            UMSKT::debugf("      Hash: 0x%08x\n", (unsigned)pHash);
-            UMSKT::debugf(" Signature: 0x%08llx\n", (unsigned long long)pSignature);
-            UMSKT::debugf("  AuthInfo: 0x%08x\n", (unsigned)pAuthInfo);
-            UMSKT::debugf("    Serial: %06u\n", (unsigned)serial);
-            UMSKT::debugf("\n");
-        } else if (!r.add(r, curve.generator) || !c.addWord(1)) {
-            return false;
-        }
-    } while (tries < 4096 && (pSignature > BITMASK(62) || noSquare || !serialInRange));
-    // ↑ ↑ ↑
-    // The signature can't be longer than 62 bits, else it will
-    // overlap with the AuthInfo segment next to it.
-
-    // Convert bytecode to Base24 CD-key.
-    base24(pKey, pRaw);
-    return pSignature <= BITMASK(62) && !noSquare && serialInRange;
+        // destination is an 8-byte QWORD. The signature can't be longer than
+        // 62 bits, else it overlaps the AuthInfo segment next to it.
+        out.signature = s.low64();
+        return (out.signature <= BITMASK(62) && !noSquare) ? Attempt::Accept : Attempt::Retry;
+    });
 }

@@ -71,6 +71,15 @@ Rules for the classes:
 
 `keys.json` holds the private key k with K = kG for each BINK. `BINK1998::Generate` and `BINK2002::Generate` both take this k. `BINK1998::Generate` uses n − k internally.
 
+### PIDGEN3 key schemes
+
+`BINK1998` and `BINK2002` derive from `PIDGEN3::Scheme<Self>` (CRTP) in `src/libumskt/pidgen3/Scheme.h`. The base class holds the common steps one time:
+
+* `Verify`: Base24 to raw bits, `Unpack`, the point P = sG + eK (and P = sP for BINK2002), then the hash check.
+* `search`: R = cG for a random c, then the candidates R + G, R + 2G, ... for at most 4096 attempts, with progress output.
+
+A scheme gives only its own parts. The C++20 concept `umskt::KeyLayout` lists them: `Fields`, `kFieldBits`, `kSquareSignature`, `Pack`, `Unpack`, `verifyScalars`, `checkPoint` and `describe`. A scheme that does not have one of these parts does not compile. To add a scheme, write these parts and derive from `PIDGEN3::Scheme`.
+
 ### C interface
 
 `include/umskt/umskt.h` is the C interface of libumskt. `src/libumskt/libumskt.cpp` implements it with the classes above. The type `PIDGEN3_Curve` is opaque and holds one `PIDGEN3::Curve`.

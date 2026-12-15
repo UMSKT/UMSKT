@@ -23,37 +23,70 @@
 #ifndef UMSKT_BINK1998_H
 #define UMSKT_BINK1998_H
 
-#include "PIDGEN3.h"
+#include "Scheme.h"
 
-class PIDGEN3::BINK1998 {
+/**
+ * The Windows XP type key scheme. Validation: P = sG + eK, and the key is
+ * valid if SHA1(serial || P.x || P.y) gives the hash e.
+ */
+class PIDGEN3::BINK1998 : public PIDGEN3::Scheme<PIDGEN3::BINK1998> {
 public:
-    static void Unpack(
-            QWORD (&pRaw)[2],
-             BOOL &pUpgrade,
-            DWORD &pSerial,
-            DWORD &pHash,
-            QWORD &pSignature
-    );
+    /** The fields of a BINK1998 key. */
+    struct Fields {
+        BOOL upgrade;     /**< Upgrade bit. */
+        DWORD serial;     /**< Serial (30 bits): channel ID * 1000000 + sequence. */
+        DWORD hash;       /**< Hash e (28 bits). */
+        QWORD signature;  /**< Signature s (55 bits). */
+    };
 
-    static void Pack(
-            QWORD (&pRaw)[2],
-             BOOL pUpgrade,
-            DWORD pSerial,
-            DWORD pHash,
-            QWORD pSignature
-    );
+    /** Size in bits of the curve field. */
+    static constexpr int kFieldBits = FIELD_BITS;
+
+    /** The validation point is sG + eK. */
+    static constexpr bool kSquareSignature = false;
 
     /**
-     * Validate a BINK1998 product key.
+     * Split the raw bits of a key into fields.
      *
-     * @param curve Curve of the BINK.
-     * @param pKey Product key, 25 characters with no dashes.
-     * @return true if the key is valid for the curve.
+     * @param pRaw The raw key value.
+     * @param f Receives the fields.
      */
-    static bool Verify(
-            const PIDGEN3::Curve &curve,
-            const char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
-    );
+    static void Unpack(const RawKey &pRaw, Fields &f);
+
+    /**
+     * Join the fields of a key into raw bits. This is the opposite of Unpack.
+     *
+     * @param pRaw Receives the raw key value.
+     * @param f The fields.
+     */
+    static void Pack(RawKey &pRaw, const Fields &f);
+
+    /**
+     * Get the scalars of the validation: e = hash, s = signature.
+     *
+     * @param f The fields.
+     * @param e Receives e.
+     * @param s Receives s.
+     * @return false on error.
+     */
+    static bool verifyScalars(const Fields &f, umskt::BigNum &e, umskt::BigNum &s);
+
+    /**
+     * Do the hash check of the validation point.
+     *
+     * @param f The fields.
+     * @param x Coordinate x of P.
+     * @param y Coordinate y of P.
+     * @return true if SHA1(serial || P.x || P.y) gives the hash of the fields.
+     */
+    static bool checkPoint(Fields &f, const umskt::BigNum &x, const umskt::BigNum &y);
+
+    /**
+     * Write the fields to the debug output.
+     *
+     * @param f The fields.
+     */
+    static void describe(const Fields &f);
 
     /**
      * Generate a BINK1998 product key.

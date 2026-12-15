@@ -95,17 +95,15 @@ TEST(PIDGEN3, PublicKeysOnCurve) {
  * Pack followed by Unpack must give the same BINK1998 fields.
  */
 TEST(BINK1998, PackUnpack) {
-    QWORD raw[2] = {0, 0};
-    BOOL upgrade = 0;
-    DWORD serial = 0, hash = 0;
-    QWORD sig = 0;
+    PIDGEN3::RawKey raw = {0, 0};
+    PIDGEN3::BINK1998::Fields in{1, 640123456u, 0x0ABCDEFu, 0x00ABCDEF01234567ULL}, out{};
 
-    PIDGEN3::BINK1998::Pack(raw, 1, 640123456u, 0x0ABCDEFu, 0x00ABCDEF01234567ULL);
-    PIDGEN3::BINK1998::Unpack(raw, upgrade, serial, hash, sig);
-    EXPECT_TRUE(upgrade == 1);
-    EXPECT_TRUE(serial == 640123456u);
-    EXPECT_TRUE(hash == 0x0ABCDEFu);
-    EXPECT_TRUE(sig == 0x00ABCDEF01234567ULL);
+    PIDGEN3::BINK1998::Pack(raw, in);
+    PIDGEN3::BINK1998::Unpack(raw, out);
+    EXPECT_TRUE(out.upgrade == 1);
+    EXPECT_TRUE(out.serial == 640123456u);
+    EXPECT_TRUE(out.hash == 0x0ABCDEFu);
+    EXPECT_TRUE(out.signature == 0x00ABCDEF01234567ULL);
 }
 
 /**
@@ -146,14 +144,10 @@ TEST(BINK1998, GenerateRoundTrip) {
         EXPECT_TRUE(PIDGEN3::BINK1998::Generate(c.curve, wantSerial, wantUpgrade, key));
         EXPECT_TRUE(PIDGEN3::BINK1998::Verify(c.curve, key));
 
-        QWORD raw[2] = {0, 0};
-        BOOL upgrade = 0;
-        DWORD serial = 0, hash = 0;
-        QWORD sig = 0;
-        PIDGEN3::unbase24(raw, key);
-        PIDGEN3::BINK1998::Unpack(raw, upgrade, serial, hash, sig);
-        EXPECT_TRUE(serial == wantSerial);
-        EXPECT_TRUE(upgrade == wantUpgrade);
+        PIDGEN3::BINK1998::Fields f{};
+        EXPECT_TRUE(PIDGEN3::BINK1998::Verify(c.curve, key, &f));
+        EXPECT_TRUE(f.serial == wantSerial);
+        EXPECT_TRUE(f.upgrade == wantUpgrade);
     }
 }
 
@@ -161,18 +155,16 @@ TEST(BINK1998, GenerateRoundTrip) {
  * Pack followed by Unpack must give the same BINK2002 fields.
  */
 TEST(BINK2002, PackUnpack) {
-    QWORD raw[2] = {0, 0};
-    BOOL upgrade = 0;
-    DWORD channel = 0, hash = 0, auth = 0;
-    QWORD sig = 0;
+    PIDGEN3::RawKey raw = {0, 0};
+    PIDGEN3::BINK2002::Fields in{1, 640, 0x12345678u & 0x7FFFFFFFu, 0x1234567890ABCULL, 0x2AB, 0}, out{};
 
-    PIDGEN3::BINK2002::Pack(raw, 1, 640, 0x12345678u & 0x7FFFFFFFu, 0x1234567890ABCULL, 0x2AB);
-    PIDGEN3::BINK2002::Unpack(raw, upgrade, channel, hash, sig, auth);
-    EXPECT_TRUE(upgrade == 1);
-    EXPECT_TRUE(channel == 640);
-    EXPECT_TRUE(hash == (0x12345678u & 0x7FFFFFFFu));
-    EXPECT_TRUE(sig == 0x1234567890ABCULL);
-    EXPECT_TRUE(auth == 0x2AB);
+    PIDGEN3::BINK2002::Pack(raw, in);
+    PIDGEN3::BINK2002::Unpack(raw, out);
+    EXPECT_TRUE(out.upgrade == 1);
+    EXPECT_TRUE(out.channelID == 640);
+    EXPECT_TRUE(out.hash == (0x12345678u & 0x7FFFFFFFu));
+    EXPECT_TRUE(out.signature == 0x1234567890ABCULL);
+    EXPECT_TRUE(out.authInfo == 0x2AB);
 }
 
 /**
@@ -219,14 +211,55 @@ TEST(BINK2002, GenerateRoundTrip) {
         EXPECT_TRUE(PIDGEN3::BINK2002::Verify(c.curve, &serial, key));
         EXPECT_TRUE(serial >= serMin && serial <= serMax);
 
-        QWORD raw[2] = {0, 0};
-        BOOL upgrade = 0;
-        DWORD channel = 0, hash = 0, auth = 0;
-        QWORD sig = 0;
+        PIDGEN3::RawKey raw = {0, 0};
+        PIDGEN3::BINK2002::Fields f{};
         PIDGEN3::unbase24(raw, key);
-        PIDGEN3::BINK2002::Unpack(raw, upgrade, channel, hash, sig, auth);
-        EXPECT_TRUE(channel == wantChannel);
-        EXPECT_TRUE(auth == wantAuth);
-        EXPECT_TRUE(upgrade == wantUpgrade);
+        PIDGEN3::BINK2002::Unpack(raw, f);
+        EXPECT_TRUE(f.channelID == wantChannel);
+        EXPECT_TRUE(f.authInfo == wantAuth);
+        EXPECT_TRUE(f.upgrade == wantUpgrade);
+    }
+}
+
+/**
+ * Both schemes must satisfy the KeyLayout concept of Scheme.h.
+ */
+static_assert(umskt::KeyLayout<PIDGEN3::BINK1998>);
+static_assert(umskt::KeyLayout<PIDGEN3::BINK2002>);
+
+/**
+ * A typed test fixture for the properties that every key layout must have.
+ */
+template <class L>
+class KeyLayoutTest : public ::testing::Test {};
+
+typedef ::testing::Types<PIDGEN3::BINK1998, PIDGEN3::BINK2002> KeyLayouts;
+TYPED_TEST_SUITE(KeyLayoutTest, KeyLayouts);
+
+/**
+ * For each layout: Unpack, then Pack, then Base24 and back must give the
+ * same raw value for many pseudo-random keys of up to 114 bits.
+ */
+TYPED_TEST(KeyLayoutTest, RawRoundTrip) {
+    QWORD state = 0x9E3779B97F4A7C15ULL;
+    for (int i = 0; i < 2000; i++) {
+        // xorshift64: a deterministic source of test bits.
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        PIDGEN3::RawKey raw = {state, (state * 0xD1B54A32D192ED03ULL) & BITMASK(50)};
+
+        typename TypeParam::Fields f{};
+        PIDGEN3::RawKey packed = {0, 0}, decoded = {0, 0};
+        TypeParam::Unpack(raw, f);
+        TypeParam::Pack(packed, f);
+        EXPECT_EQ(packed[0], raw[0]);
+        EXPECT_EQ(packed[1], raw[1]);
+
+        char key[PK_LENGTH + NULL_TERMINATOR];
+        PIDGEN3::base24(key, packed);
+        PIDGEN3::unbase24(decoded, key);
+        EXPECT_EQ(decoded[0], raw[0]);
+        EXPECT_EQ(decoded[1], raw[1]);
     }
 }

@@ -23,27 +23,73 @@
 #ifndef UMSKT_BINK2002_H
 #define UMSKT_BINK2002_H
 
-#include "PIDGEN3.h"
+#include "Scheme.h"
 
-class PIDGEN3::BINK2002 {
+/**
+ * The Windows Server 2003 type key scheme. Validation: P = s(sG + eK) with
+ * e = SHA1(5D || data || hash || AuthInfo), and the key is valid if
+ * SHA1(79 || data || P.x || P.y) gives the hash.
+ */
+class PIDGEN3::BINK2002 : public PIDGEN3::Scheme<PIDGEN3::BINK2002> {
 public:
-    static void Unpack(
-            QWORD (&pRaw)[2],
-             BOOL &pUpgrade,
-            DWORD &pChannelID,
-            DWORD &pHash,
-            QWORD &pSignature,
-            DWORD &pAuthInfo
-    );
+    /** The fields of a BINK2002 key. */
+    struct Fields {
+        BOOL upgrade;     /**< Upgrade bit. */
+        DWORD channelID;  /**< Channel ID (10 bits). */
+        DWORD hash;       /**< Hash (31 bits). */
+        QWORD signature;  /**< Signature s (62 bits). */
+        DWORD authInfo;   /**< AuthInfo (10 bits). */
+        DWORD serial;     /**< Serial (20 bits). Not in the key: checkPoint sets it. */
+    };
 
-    static void Pack(
-            QWORD (&pRaw)[2],
-             BOOL pUpgrade,
-            DWORD pChannelID,
-            DWORD pHash,
-            QWORD pSignature,
-            DWORD pAuthInfo
-    );
+    /** Size in bits of the curve field. */
+    static constexpr int kFieldBits = FIELD_BITS_2003;
+
+    /** The validation point is s(sG + eK). */
+    static constexpr bool kSquareSignature = true;
+
+    /**
+     * Split the raw bits of a key into fields. The serial is set to 0.
+     *
+     * @param pRaw The raw key value.
+     * @param f Receives the fields.
+     */
+    static void Unpack(const RawKey &pRaw, Fields &f);
+
+    /**
+     * Join the fields of a key into raw bits. This is the opposite of Unpack.
+     *
+     * @param pRaw Receives the raw key value.
+     * @param f The fields. The serial is not used.
+     */
+    static void Pack(RawKey &pRaw, const Fields &f);
+
+    /**
+     * Get the scalars of the validation: e = the intermediate signature, s = signature.
+     *
+     * @param f The fields.
+     * @param e Receives e.
+     * @param s Receives s.
+     * @return false on error.
+     */
+    static bool verifyScalars(const Fields &f, umskt::BigNum &e, umskt::BigNum &s);
+
+    /**
+     * Do the hash check of the validation point, and set the serial.
+     *
+     * @param f The fields. Receives the serial.
+     * @param x Coordinate x of P.
+     * @param y Coordinate y of P.
+     * @return true if SHA1(79 || data || P.x || P.y) gives the hash of the fields.
+     */
+    static bool checkPoint(Fields &f, const umskt::BigNum &x, const umskt::BigNum &y);
+
+    /**
+     * Write the fields to the debug output.
+     *
+     * @param f The fields.
+     */
+    static void describe(const Fields &f);
 
     /**
      * Validate a BINK2002 product key.

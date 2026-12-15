@@ -28,6 +28,11 @@
 
 class PIDGEN3 {
 public:
+    /** The raw value of a product key: 2 quad-words, least significant first. */
+    typedef QWORD RawKey[2];
+
+    template <class D>
+    class Scheme;
     class BINK1998;
     class BINK2002;
 
