@@ -18,17 +18,20 @@ This document gives the source layout of UMSKT and the build targets.
 
 | File | Function |
 | --- | --- |
-| `cli.h` | Shared types (`Options`, `Curve`, `ProgressCtx`) and function declarations. |
-| `main.cpp` | Entry point. Selects the operation and checks the limits of the options. |
+| `cli.h` | Shared types (`Options`, `CurveStrings`, `Command`, `ProgressCtx`) and function declarations. |
+| `main.cpp` | Entry point. Checks the limits of the options, then runs the command of the mode. |
+| `commands.cpp` | The command table: one `Command` (mode, use of `keys.json`, run function) for each mode. |
 | `options.cpp` | Parses the command-line arguments. |
 | `help.cpp` | Shows the usage text. |
 | `output.cpp` | Writes text to the standard output and the standard error output. |
 | `progress.cpp` | Shows the progress bar. |
 | `util.cpp` | Parses numbers and reads files and the standard input. |
-| `keysfile.cpp` | Reads the BINK and product data from `keys.json`. |
+| `keysfile.cpp` | Reads the BINK and product data from `keys.json`. `CurveStrings` frees its strings in its destructor. |
 | `pidgen.cpp` | Generates and validates PIDGEN3 (BINK) product keys. |
 | `pidgen2.cpp` | Generates and validates PIDGEN2 keys (`--pidgen2`, and `-V` with a key of 10, 11 or 17 digits). |
 | `confirmationid.cpp` | Generates confirmation IDs. |
+
+To add an operation, add a `MODE` value, write a run function with the signature `int (Options *, const char *json, int length)`, and add one entry to the table in `commands.cpp`.
 
 ## Byte order
 

@@ -207,17 +207,37 @@ TEST(CliKeysFile, EmbeddedCurve) {
     ASSERT_NE(json, nullptr);
     ASSERT_GT(length, 0);
 
-    Curve curve;
-    ASSERT_EQ(curve_load(json, length, "2E", &curve), 1);
+    CurveStrings curve;
+    ASSERT_TRUE(curve.load(json, length, "2E"));
     EXPECT_STREQ(curve.p, kBink2E.p);
     EXPECT_STREQ(curve.gx, kBink2E.gx);
     EXPECT_STREQ(curve.ky, kBink2E.ky);
     EXPECT_STREQ(curve.order, kBink2E.n);
     EXPECT_STREQ(curve.priv, kBink2E.priv);
-    curve_free(&curve);
 
-    EXPECT_EQ(curve_load(json, length, "ZZ", &curve), 0);
+    // A failed load frees the strings of the earlier load.
+    EXPECT_FALSE(curve.load(json, length, "ZZ"));
+    EXPECT_EQ(curve.p, nullptr);
+    EXPECT_EQ(curve.priv, nullptr);
     free(json);
+}
+
+/**
+ * Each MODE has one command. Only the PIDGEN2 commands run without keys.json.
+ */
+TEST(CliCommands, TableCoversEveryMode) {
+    const MODE modes[] = {MODE_BINK1998_GENERATE, MODE_BINK2002_GENERATE, MODE_CONFIRMATION_ID,
+                          MODE_BINK1998_VALIDATE, MODE_BINK2002_VALIDATE, MODE_PIDGEN2_GENERATE,
+                          MODE_PIDGEN2_VALIDATE};
+    for (MODE mode : modes) {
+        const Command *command = find_command(mode);
+        ASSERT_NE(command, nullptr) << "mode " << (int)mode;
+        EXPECT_EQ(command->mode, mode);
+        EXPECT_NE(command->run, nullptr);
+        bool pidgen2 = mode == MODE_PIDGEN2_GENERATE || mode == MODE_PIDGEN2_VALIDATE;
+        EXPECT_EQ(command->usesKeysFile, !pidgen2) << "mode " << (int)mode;
+    }
+    EXPECT_EQ(find_command((MODE)99), nullptr);
 }
 
 /**

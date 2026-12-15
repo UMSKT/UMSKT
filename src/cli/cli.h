@@ -88,17 +88,63 @@ struct ProgressCtx {
     int line_open;
 };
 
-/** Curve parameters of one BINK, as decimal strings from keys.json. */
-struct Curve {
-    char *p;
-    char *a;
-    char *b;
-    char *gx;
-    char *gy;
-    char *kx;
-    char *ky;
-    char *order;
-    char *priv;
+/**
+ * Curve parameters of one BINK, as decimal strings from keys.json.
+ *
+ * The object owns the strings and frees them in its destructor (RAII), so
+ * an early return cannot leak them. It cannot be copied.
+ */
+class CurveStrings {
+public:
+    /** Make an empty set of strings. */
+    CurveStrings() = default;
+
+    /** Free the strings. */
+    ~CurveStrings() { clear(); }
+
+    CurveStrings(const CurveStrings &) = delete;
+    CurveStrings &operator=(const CurveStrings &) = delete;
+
+    /**
+     * Load the curve parameters of a BINK from keys.json. Strings from an
+     * earlier load are freed first.
+     *
+     * @param json Text of keys.json.
+     * @param length Length of the text.
+     * @param bink BINK identifier, for example "2E".
+     * @return true if all parameters were found. On false, all strings are NULL.
+     */
+    bool load(const char *json, int length, const char *bink);
+
+    /** Free the strings and set them to NULL. */
+    void clear();
+
+    char *p = nullptr;     /**< Prime of the field. */
+    char *a = nullptr;     /**< Curve coefficient a. */
+    char *b = nullptr;     /**< Curve coefficient b. */
+    char *gx = nullptr;    /**< Coordinate x of the generator G. */
+    char *gy = nullptr;    /**< Coordinate y of the generator G. */
+    char *kx = nullptr;    /**< Coordinate x of the public key K. */
+    char *ky = nullptr;    /**< Coordinate y of the public key K. */
+    char *order = nullptr; /**< Order n of G. */
+    char *priv = nullptr;  /**< Private key k. */
+};
+
+/**
+ * One operation of the CLI, as an entry of the command table.
+ */
+struct Command {
+    MODE mode;         /**< The mode that selects this command. */
+    bool usesKeysFile; /**< true if the command needs keys.json. */
+    /**
+     * Run the command.
+     *
+     * @param options Parsed options.
+     * @param json Text of keys.json, or NULL if usesKeysFile is false.
+     * @param length Length of the text.
+     * @return Exit code of the program.
+     */
+    int (*run)(Options *options, const char *json, int length);
 };
 
 /** Progress state of the CLI, defined in progress.cpp. */
@@ -131,16 +177,21 @@ int parse_command_line(int argc, char *argv[], Options *options);
 
 // keysfile.cpp: Access to the BINK and product data in keys.json.
 int list_products(const char *json, int length);
-void curve_free(Curve *curve);
-int curve_load(const char *json, int length, const char *bink, Curve *curve);
 
-// pidgen.cpp: Product key generation and validation.
-int run_keys(Options *options, const char *json, int length);
+// pidgen.cpp: PIDGEN3 product key generation and validation.
+int run_bink1998_generate(Options *options, const char *json, int length);
+int run_bink2002_generate(Options *options, const char *json, int length);
+int run_bink1998_validate(Options *options, const char *json, int length);
+int run_bink2002_validate(Options *options, const char *json, int length);
 
 // pidgen2.cpp: PIDGEN2 key generation and validation (Windows 95, NT 4.0, Office 97).
-int run_pidgen2(Options *options);
+int run_pidgen2_generate(Options *options, const char *json, int length);
+int run_pidgen2_validate(Options *options, const char *json, int length);
 
 // confirmationid.cpp: Confirmation ID generation.
-int run_confirmation(Options *options);
+int run_confirmation(Options *options, const char *json, int length);
+
+// commands.cpp: The command table.
+const Command *find_command(MODE mode);
 
 #endif // UMSKT_CLI_H

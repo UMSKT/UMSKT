@@ -19,15 +19,17 @@ The test suites are:
 | `MiniBN` | `src/crypto/mini_bn.cpp` | Decimal and byte conversion, modular arithmetic, modular square root, word division. |
 | `MiniEC` | `src/crypto/mini_ec.cpp` | Point addition and multiplication on the BINK 2E curve. |
 | `MiniSHA1` | SHA-1 | The FIPS 180 digests of `"abc"` and of the empty string. |
-| `Crypto` | `src/crypto/crypto.cpp`, `PIDGEN3::Curve` | Conversions, copy and move, word and modular operations, point arithmetic, SHA-1, loading a curve. |
+| `Crypto` | `src/crypto/crypto.cpp`, `PIDGEN3::Curve` | Conversions, copy and move, the `OwnedHandle` move and self-move, word and modular operations, point arithmetic, SHA-1, loading a curve. |
 | `PIDGEN2` | `src/libumskt/pidgen2/PIDGEN2.cpp` | The mod 7 check digit, site IDs, retail, Office 97 and OEM keys, invalid keys, generate then validate. |
 | `PIDGEN3` | `src/libumskt/pidgen3/key.cpp`, `util.cpp` | Base24 coding and the curve parameters. |
 | `BINK1998` | `src/libumskt/pidgen3/BINK1998.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate. |
 | `BINK2002` | `src/libumskt/pidgen3/BINK2002.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate, serial range. |
-| `ConfID` | `src/libumskt/confid/confid.cpp` | Confirmation IDs for known installation IDs, and the error codes. |
+| `KeyLayoutTest` | `src/libumskt/pidgen3/Scheme.h` | A typed test for each scheme: Unpack, Pack and Base24 give the same raw value for 2000 keys. The `KeyLayout` concept is checked at compile time. |
+| `ConfID` | `src/libumskt/confid/confid.cpp`, `confid_math.cpp` | Confirmation IDs for known installation IDs, the error codes, the field laws of `Residue`, an invalid `ConfidMode`, and two threads with different modes at the same time. |
 | `CliOptions` | `src/cli/options.cpp` | The defaults and each option group, `--help`, `--version` and errors. |
 | `CliUtil` | `src/cli/util.cpp` | Decimal and hexadecimal parsing and the string helpers. |
-| `CliKeysFile` | `src/cli/keysfile.cpp` | The embedded keys file and a missing keys file. |
+| `CliKeysFile` | `src/cli/keysfile.cpp` | The embedded keys file, a missing keys file, and `CurveStrings` after a failed load. |
+| `CliCommands` | `src/cli/commands.cpp` | The command table has one command for each mode. |
 | `CAPI`, `CAPIVersion`, `CAPIPidgen2`, `CAPIConfirmationID` | `src/libumskt/libumskt.cpp` | Version values, curve loading, known keys, generate then validate, PIDGEN2 and confirmation IDs through the C interface. |
 
 `c_header_check.c` is not a test program. It is compiled as C89 with `-pedantic -Werror`. If `umskt.h` is not valid C89, the build stops.

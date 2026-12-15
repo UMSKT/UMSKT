@@ -34,9 +34,10 @@ int main(int argc, char *argv[]) {
         show_help(argv);
         return 1;
     }
-    // PIDGEN2 keys do not use keys.json.
-    if (options.applicationMode == MODE_PIDGEN2_GENERATE || options.applicationMode == MODE_PIDGEN2_VALIDATE) {
-        return run_pidgen2(&options);
+    // Commands that do not use keys.json (PIDGEN2) run now.
+    const Command *command = find_command(options.applicationMode);
+    if (command && !command->usesKeysFile) {
+        return command->run(&options, NULL, 0);
     }
     if (options.verbose) {
         if (options.keysFilename[0] == 0) {
@@ -94,12 +95,14 @@ int main(int argc, char *argv[]) {
         free(json);
         return 1;
     }
-    if (options.applicationMode == MODE_CONFIRMATION_ID) {
-        status = run_confirmation(&options);
+    // The BINK ID can change the mode: find the command again.
+    command = find_command(options.applicationMode);
+    if (!command) {
+        out_text("ERROR: unknown operation\n");
         free(json);
-        return status;
+        return 1;
     }
-    status = run_keys(&options, json, length);
+    status = command->run(&options, json, length);
     free(json);
     return status;
 }

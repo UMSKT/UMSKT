@@ -13,9 +13,13 @@
  * show it.
  *
  * @param options Parsed options.
+ * @param json Not used: a confirmation ID does not use keys.json.
+ * @param length Not used.
  * @return Exit code of the program: 0 on success, 1 on error.
  */
-int run_confirmation(Options *options) {
+int run_confirmation(Options *options, const char *json, int length) {
+    (void)json;
+    (void)length;
     char confirmation_id[49];
     char instid[256];
     int err;

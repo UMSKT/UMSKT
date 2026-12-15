@@ -100,44 +100,32 @@ int list_products(const char *json, int length) {
 }
 
 /**
- * Free all strings of a Curve.
- *
- * @param curve Curve to free. The structure itself is not freed.
+ * Free the strings and set them to NULL.
  */
-void curve_free(Curve *curve) {
-    free(curve->p);
-    free(curve->a);
-    free(curve->b);
-    free(curve->gx);
-    free(curve->gy);
-    free(curve->kx);
-    free(curve->ky);
-    free(curve->order);
-    free(curve->priv);
+void CurveStrings::clear() {
+    char **fields[] = {&p, &a, &b, &gx, &gy, &kx, &ky, &order, &priv};
+    for (char **field : fields) {
+        free(*field);
+        *field = NULL;
+    }
 }
 
 /**
  * Load the curve parameters of a BINK from keys.json.
- *
- * @param json Text of keys.json.
- * @param length Length of the text.
- * @param bink BINK identifier.
- * @param curve Receives the parameters. Free them with curve_free().
- * @return 1 if all parameters were found, else 0.
  */
-int curve_load(const char *json, int length, const char *bink, Curve *curve) {
-    memset(curve, 0, sizeof(*curve));
-    if (!bink_field(json, length, bink, "p", NULL, &curve->p) ||
-        !bink_field(json, length, bink, "a", NULL, &curve->a) ||
-        !bink_field(json, length, bink, "b", NULL, &curve->b) ||
-        !bink_field(json, length, bink, "g", "x", &curve->gx) ||
-        !bink_field(json, length, bink, "g", "y", &curve->gy) ||
-        !bink_field(json, length, bink, "pub", "x", &curve->kx) ||
-        !bink_field(json, length, bink, "pub", "y", &curve->ky) ||
-        !bink_field(json, length, bink, "n", NULL, &curve->order) ||
-        !bink_field(json, length, bink, "priv", NULL, &curve->priv)) {
-        curve_free(curve);
-        return 0;
+bool CurveStrings::load(const char *json, int length, const char *bink) {
+    clear();
+    if (!bink_field(json, length, bink, "p", NULL, &p) ||
+        !bink_field(json, length, bink, "a", NULL, &a) ||
+        !bink_field(json, length, bink, "b", NULL, &b) ||
+        !bink_field(json, length, bink, "g", "x", &gx) ||
+        !bink_field(json, length, bink, "g", "y", &gy) ||
+        !bink_field(json, length, bink, "pub", "x", &kx) ||
+        !bink_field(json, length, bink, "pub", "y", &ky) ||
+        !bink_field(json, length, bink, "n", NULL, &order) ||
+        !bink_field(json, length, bink, "priv", NULL, &priv)) {
+        clear();
+        return false;
     }
-    return 1;
+    return true;
 }
