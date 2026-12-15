@@ -1,0 +1,11 @@
+# pkg-config file for libumskt and its C interface (include/umskt/umskt.h).
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: libumskt
+Description: Universal MS Key Toolkit library (C interface)
+Version: @UMSKT_API_VERSION_STRING@
+Cflags: -I${includedir} @UMSKT_PC_CFLAGS@
+Libs: -L${libdir} -lumskt
+Libs.private: @UMSKT_PC_LIBS_PRIVATE@

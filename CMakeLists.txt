@@ -61,7 +61,7 @@ OPTION(MUSL_STATIC "Enable fully static builds in a muslc environment (i.e. Alpi
 OPTION(MSVC_MSDOS_STUB "Specify a custom MS-DOS stub for a 32-bit MSVC compilation" OFF)
 OPTION(WINDOWS_ARM "Enable compilation for Windows on ARM (requires appropriate toolchain)" OFF)
 OPTION(UMSKT_BUILD_TESTS "Build the libumskt known-vector tests (hosted builds only)" OFF)
-OPTION(UMSKT_BUILD_LIBRARY "Build libumskt as a static library (hosted builds only)" OFF)
+OPTION(UMSKT_BUILD_LIBRARY "Build libumskt with its C interface: static, or shared if BUILD_SHARED_LIBS is ON (hosted builds only)" OFF)
 
 SET(UMSKT_LINK_LIBS ${UMSKT_LINK_LIBS})
 SET(UMSKT_LINK_DIRS ${UMSKT_LINK_DIRS})
@@ -190,6 +190,12 @@ endif()
 # static library and the tests use the same objects. Every compile option and
 # definition below is applied to both UMSKT_COMPILE_TARGETS.
 add_library(umskt_core OBJECT ${UMSKT_LIB_SOURCES})
+target_include_directories(umskt_core PUBLIC "${CMAKE_SOURCE_DIR}/include")
+# Only the C interface of include/umskt/umskt.h (UMSKT_API) is visible
+# outside the shared library. The C++ classes stay internal.
+set_target_properties(umskt_core PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
 add_executable(umskt ${UMSKT_SOURCES})
 target_link_libraries(umskt PRIVATE umskt_core)
 set(UMSKT_COMPILE_TARGETS umskt umskt_core)
@@ -385,18 +391,87 @@ else()
     message(STATUS "[UMSKT] Hosted build using the bundled curve code")
 endif()
 
-# Optional static library for other programs. It holds the same objects as
-# the CLI. The freestanding Windows, MS-DOS and Emscripten builds do not support it.
+# Optional library with the C interface of include/umskt/umskt.h, for other
+# programs. It holds the same objects as the CLI. It is static, or shared if
+# BUILD_SHARED_LIBS is ON. The freestanding Windows, MS-DOS and Emscripten
+# builds do not support it. Refer to doc/LIBRARY.md.
+set(UMSKT_HAVE_LIBRARY OFF)
 if (UMSKT_BUILD_LIBRARY)
     if (UMSKT_FREESTANDING OR UMSKT_CLANG_RETRO_DOS OR EMSCRIPTEN)
         message(WARNING "[UMSKT] UMSKT_BUILD_LIBRARY is ignored for this target")
     else()
-        add_library(libumskt STATIC $<TARGET_OBJECTS:umskt_core>)
-        set_target_properties(libumskt PROPERTIES OUTPUT_NAME umskt)
-        if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
-            install(TARGETS libumskt DESTINATION lib)
+        set(UMSKT_HAVE_LIBRARY ON)
+        include(GNUInstallDirs)
+        add_library(libumskt $<TARGET_OBJECTS:umskt_core>)
+        add_library(umskt::libumskt ALIAS libumskt)
+        # The objects are C++. Link with the C++ driver, so that programs in
+        # C get the C++ runtime that the objects need.
+        set_target_properties(libumskt PROPERTIES
+            OUTPUT_NAME umskt
+            LINKER_LANGUAGE CXX
+            PUBLIC_HEADER include/umskt/umskt.h)
+        target_include_directories(libumskt PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+        if (BUILD_SHARED_LIBS)
+            # Position-independent objects, and UMSKT_API as dllexport on Windows.
+            set_target_properties(umskt_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+            target_compile_definitions(umskt_core PRIVATE UMSKT_BUILDING_LIBRARY)
+            set(UMSKT_PC_CFLAGS "")
+        else()
+            # Programs that link the static library must not use dllimport.
+            target_compile_definitions(umskt_core PUBLIC UMSKT_STATIC)
+            target_compile_definitions(libumskt INTERFACE UMSKT_STATIC)
+            set(UMSKT_PC_CFLAGS "-DUMSKT_STATIC")
         endif()
+        # pkg-config: the version of the C interface, and the C++ runtime
+        # that a program in C needs with the static library.
+        file(STRINGS include/umskt/umskt.h UMSKT_API_VERSION_LINE REGEX "^#define UMSKT_API_VERSION ")
+        string(REGEX REPLACE ".* ([0-9]+)$" "\\1" UMSKT_API_VERSION_STRING "${UMSKT_API_VERSION_LINE}")
+        # The shared library name carries the version of the C interface.
+        set_target_properties(libumskt PROPERTIES
+            VERSION ${UMSKT_API_VERSION_STRING}
+            SOVERSION ${UMSKT_API_VERSION_STRING})
+        if (APPLE OR CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_NAME MATCHES "FreeBSD")
+            set(UMSKT_CXX_RUNTIME "c++")
+        elseif (MSVC)
+            set(UMSKT_CXX_RUNTIME "")
+        else()
+            set(UMSKT_CXX_RUNTIME "stdc++")
+        endif()
+        if (UMSKT_CXX_RUNTIME)
+            set(UMSKT_PC_LIBS_PRIVATE "-l${UMSKT_CXX_RUNTIME}")
+        else()
+            set(UMSKT_PC_LIBS_PRIVATE "")
+        endif()
+        # LINKER_LANGUAGE does not go to the programs that import the static
+        # library. Give them the C++ runtime as a link dependency.
+        if (NOT BUILD_SHARED_LIBS AND UMSKT_CXX_RUNTIME)
+            target_link_libraries(libumskt INTERFACE ${UMSKT_CXX_RUNTIME})
+        endif()
+        if (BUILD_SHARED_LIBS)
+            message(STATUS "[UMSKT] libumskt: shared library with the C interface")
+        else()
+            message(STATUS "[UMSKT] libumskt: static library with the C interface")
+        endif()
+
+        # Install the library, the header, a CMake package and a pkg-config file.
+        install(TARGETS libumskt EXPORT umsktTargets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+            PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/umskt)
+        install(EXPORT umsktTargets NAMESPACE umskt::
+            FILE umsktConfig.cmake
+            DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/umskt)
+        configure_file(cmake/umskt.pc.in "${CMAKE_BINARY_DIR}/umskt.pc" @ONLY)
+        install(FILES "${CMAKE_BINARY_DIR}/umskt.pc" DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
     endif()
+endif()
+if (NOT UMSKT_HAVE_LIBRARY)
+    # No library: the C interface is linked into the CLI only. Do not use
+    # dllimport or dllexport for it.
+    target_compile_definitions(umskt_core PUBLIC UMSKT_STATIC)
 endif()
 
 # Known-vector tests. They need a hosted C library, so they are not

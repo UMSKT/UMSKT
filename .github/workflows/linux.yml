@@ -65,7 +65,7 @@ jobs:
       if: ${{ !matrix.use_alpine }}
       run: |
         sudo apt-get update
-        sudo apt-get install -y build-essential cmake git
+        sudo apt-get install -y build-essential cmake git pkg-config
 
     - name: Configure and build UMSKT (Alpine)
       if: ${{ matrix.use_alpine }}
@@ -108,9 +108,25 @@ jobs:
     - name: Run known-vector tests (Ubuntu)
       if: ${{ !matrix.use_alpine }}
       run: |
-        cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Release -DUMSKT_BUILD_TESTS=ON
+        cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Release -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
         cmake --build build-tests --parallel
         ctest --test-dir build-tests --output-on-failure
+
+    - name: Test the shared library and its C interface (Ubuntu)
+      if: ${{ !matrix.use_alpine }}
+      run: |
+        cmake -S . -B build-shared -DCMAKE_BUILD_TYPE=Release -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX="$PWD/stage"
+        cmake --build build-shared --parallel
+        ctest --test-dir build-shared --output-on-failure -R CAPI
+        cmake --install build-shared
+        # A C89 program links the installed library through pkg-config.
+        printf '%s\n' '#include <umskt/umskt.h>' '#include <stdio.h>' \
+          'int main(void) { char c[UMSKT_CONFID_BUFFER_SIZE];' \
+          '  int r = ConfirmationID_Generate("253286028742154311079061239762245184619981623171292574", c, 0, NULL, 0);' \
+          '  puts(c); return r != UMSKT_CONFID_SUCCESS || UMSKT_GetApiVersion() != UMSKT_API_VERSION; }' > consumer.c
+        export PKG_CONFIG_PATH="$PWD/stage/lib/pkgconfig"
+        cc -std=c89 -pedantic -Werror consumer.c $(pkg-config --cflags --libs umskt) -o consumer
+        LD_LIBRARY_PATH="$PWD/stage/lib" ./consumer
 
     - name: Move files to correct directory
       run: |

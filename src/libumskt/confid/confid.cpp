@@ -33,11 +33,14 @@
 #include <intrin.h>
 #endif
 
-QWORD MOD = 0;
-QWORD NON_RESIDUE = 0;
-QWORD f[6] = { 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 };
-int productID[4];
-int activationMode;
+// State of one Generate() call. The variables are file-local, so that they
+// do not collide with names in programs that link libumskt. They also make
+// Generate() unsafe to call from two threads at the same time.
+static QWORD MOD = 0;
+static QWORD NON_RESIDUE = 0;
+static QWORD f[6] = { 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 };
+static int productID[4];
+static int activationMode;
 
 int ConfirmationID::calculateCheckDigit(int pid)
 {

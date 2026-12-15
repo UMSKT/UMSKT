@@ -25,7 +25,7 @@
 
 #include "PIDGEN3.h"
 
-EXPORT class PIDGEN3::BINK2002 {
+class PIDGEN3::BINK2002 {
 public:
     static void Unpack(
             QWORD (&pRaw)[2],

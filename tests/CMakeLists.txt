@@ -22,3 +22,12 @@ target_include_directories(umskt_tests PRIVATE "${CMAKE_SOURCE_DIR}/src")
 foreach (UMSKT_TEST_GROUP MiniBN MiniEC MiniSHA1 Crypto PIDGEN3 BINK1998 BINK2002 ConfID)
     add_test(NAME ${UMSKT_TEST_GROUP} COMMAND umskt_tests ${UMSKT_TEST_GROUP})
 endforeach()
+
+# The C interface: a C99 program that includes include/umskt/umskt.h and
+# links the built libumskt (static or shared). Only with UMSKT_BUILD_LIBRARY.
+if (UMSKT_HAVE_LIBRARY)
+    add_executable(umskt_c_api_test test_c_api.c)
+    set_target_properties(umskt_c_api_test PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    target_link_libraries(umskt_c_api_test PRIVATE umskt::libumskt)
+    add_test(NAME CAPI COMMAND umskt_c_api_test)
+endif()

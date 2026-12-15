@@ -32,18 +32,8 @@
 #define assert(x) /* nothing */
 #endif
 
-#ifdef _MSC_VER
-#define EXPORT extern "C" __declspec(dllexport)
-#else
-#define EXPORT extern "C"
-#endif
-
-#ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
-#define FNEXPORT EMSCRIPTEN_KEEPALIVE EXPORT
-#else
-#define FNEXPORT EXPORT
-#endif
+// The C interface of the library is in include/umskt/umskt.h (UMSKT_API).
+// The C++ classes are internal and are not exported.
 
 // Type definitions
 typedef bool     BOOL;

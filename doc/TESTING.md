@@ -16,6 +16,7 @@ The tests examine these parts of libumskt:
 | `BINK1998` | `src/libumskt/pidgen3/BINK1998.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate. |
 | `BINK2002` | `src/libumskt/pidgen3/BINK2002.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate, serial range. |
 | `ConfID` | `src/libumskt/confid/confid.cpp` | Confirmation IDs for known installation IDs, and the error codes. |
+| `CAPI` | `include/umskt/umskt.h`, `src/libumskt/libumskt.cpp` | The C interface from a C99 program: known keys, generate then validate, invalid curves, confirmation IDs. Only if `UMSKT_BUILD_LIBRARY=ON`. |
 
 The tests do not examine the CLI. The CI workflows examine the CLI.
 

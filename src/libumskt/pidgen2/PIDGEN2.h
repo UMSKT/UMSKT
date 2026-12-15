@@ -25,7 +25,7 @@
 
 #include "../libumskt.h"
 
-EXPORT class PIDGEN2 {
+class PIDGEN2 {
 public:
     static bool isNumericString(char* input);
     static bool isValidChannelID(char* channelID);

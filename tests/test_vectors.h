@@ -8,7 +8,8 @@
  * @Maintainer Neo
  *
  * Curve parameters for the known-vector tests. The values are copies of
- * BINK 2E (BINK1998) and BINK 54 (BINK2002) from keys.json.
+ * BINK 2E (BINK1998) and BINK 54 (BINK2002) from keys.json. The header is
+ * C and C++, for the C interface test too.
  */
 
 #ifndef UMSKT_TEST_VECTORS_H
@@ -17,9 +18,9 @@
 /**
  * Curve parameters of one BINK, as decimal strings.
  */
-struct TestCurve {
+typedef struct TestCurve {
     const char *p, *a, *b, *gx, *gy, *kx, *ky, *n, *priv;
-};
+} TestCurve;
 
 /** BINK 2E from keys.json. */
 static const TestCurve kBink2E = {

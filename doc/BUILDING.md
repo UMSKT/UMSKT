@@ -26,7 +26,7 @@ The Windows x86 and x64 programs are freestanding. They use the C runtime in `sr
    ```
 
 3. Optional: add `-DUMSKT_BUILD_TESTS=ON` to build the tests. Refer to [TESTING.md](TESTING.md).
-4. Optional: add `-DUMSKT_BUILD_LIBRARY=ON` to build the static library `libumskt`.
+4. Optional: add `-DUMSKT_BUILD_LIBRARY=ON` to build the library `libumskt` with its C interface. Add `-DBUILD_SHARED_LIBS=ON` to make a shared library. Refer to [LIBRARY.md](LIBRARY.md).
 
 ## Install clang-retro
 

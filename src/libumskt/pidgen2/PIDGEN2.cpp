@@ -34,8 +34,8 @@ static int parse_i(const char *text) {
     return value;
 }
 
-const char* channelIDBlacklist [7]  = {"333", "444", "555", "666", "777", "888", "999"};
-const char* validYears[8] = { "95", "96", "97", "98", "99", "00", "01", "02"};
+static const char* channelIDBlacklist [7]  = {"333", "444", "555", "666", "777", "888", "999"};
+static const char* validYears[8] = { "95", "96", "97", "98", "99", "00", "01", "02"};
 
 bool PIDGEN2::isNumericString(char* input) {
     for(int i = 0; i < strlen(input); i++) {

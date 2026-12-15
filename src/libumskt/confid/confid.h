@@ -40,7 +40,7 @@ typedef struct {
     QWORD v[2];
 } TDivisor;
 
-EXPORT class ConfirmationID {
+class ConfirmationID {
     static int calculateCheckDigit(int pid);
     static QWORD residue_add(QWORD x, QWORD y);
     static QWORD residue_sub(QWORD x, QWORD y);
@@ -67,7 +67,6 @@ EXPORT class ConfirmationID {
 
 public:
     static int Generate(const char* installation_id_str, char confirmation_id[49], int mode, const char *productid, bool overrideVersion);
-    //EXPORT static int CLIRun();
 };
 
 #endif //UMSKT_CONFID_H

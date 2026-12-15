@@ -9,7 +9,8 @@ This document gives the source layout of UMSKT and the build targets.
 | `src/cli/` | The command-line program. It parses the arguments, reads `keys.json` and calls libumskt. |
 | `src/libumskt/` | The library. PIDGEN2, PIDGEN3 (BINK1998 and BINK2002), confirmation IDs, debug and progress output. |
 | `src/crypto/` | Big-number, elliptic-curve, SHA-1 and random-number code. `crypto.h` has the classes that libumskt uses. The `mini_*` files have the C functions under the classes. |
-| `src/windows/` | The freestanding Windows C runtime, the JSON parser, resources and DLL exports. |
+| `include/umskt/` | The public C header `umskt.h` of libumskt. Refer to [LIBRARY.md](LIBRARY.md). |
+| `src/windows/` | The freestanding Windows C runtime, the JSON parser and the resources. |
 | `cmake/` | CMake scripts. `embed_keys.cmake` puts `keys.json` into the program. `check_win_baseline.cmake` checks the Windows programs. `toolchains/` has the clang-retro toolchain files. Refer to [BUILDING.md](BUILDING.md). |
 | `tests/` | Known-vector tests. Refer to [TESTING.md](TESTING.md). |
 
@@ -50,19 +51,15 @@ Rules for the classes:
 
 `keys.json` holds the private key k with K = kG for each BINK. `BINK1998::Generate` and `BINK2002::Generate` both take this k. `BINK1998::Generate` uses n − k internally.
 
-### C exports
+### C interface
 
-`libumskt.cpp` exports these functions for other programs:
+`include/umskt/umskt.h` is the C interface of libumskt. `src/libumskt/libumskt.cpp` implements it with the classes above. The type `PIDGEN3_Curve` is opaque and holds one `PIDGEN3::Curve`.
 
-| Function | Function of the export |
-| --- | --- |
-| `PIDGEN3_Curve_new`, `PIDGEN3_Curve_free` | Load the curve of a BINK from decimal strings, and free it. Give NULL for n and k to validate keys only. |
-| `PIDGEN3_BINK1998_Verify`, `PIDGEN3_BINK1998_Generate` | Validate and generate BINK1998 keys. |
-| `PIDGEN3_BINK2002_Verify`, `PIDGEN3_BINK2002_Generate` | Validate and generate BINK2002 keys. |
-| `ConfirmationID_Generate` | Generate a confirmation ID. |
-| `PIDGEN2_GenerateRetail`, `PIDGEN2_GenerateOEM` | Generate PIDGEN2 keys. |
+* `UMSKT_API` marks each function of the C interface. It is `__declspec(dllexport)` or `__declspec(dllimport)` on Windows, and default visibility on other targets. It is empty if `UMSKT_STATIC` is defined.
+* `umskt_core` is compiled with hidden visibility. Thus the shared library exports only the functions of the C interface.
+* The C interface does not use C++ types, exceptions or `operator new`.
 
-These replace the earlier exports that took `EC_GROUP`, `EC_POINT` and `BIGNUM` pointers. A program that used the earlier exports must change to the curve handle.
+Refer to [LIBRARY.md](LIBRARY.md) for the functions and for the procedure to link a program with the library.
 
 ## Build targets
 
@@ -70,7 +67,8 @@ These replace the earlier exports that took `EC_GROUP`, `EC_POINT` and `BIGNUM` 
 | --- | --- | --- |
 | `umskt_core` | CMake object library | All libumskt and crypto sources. The other targets use these objects. |
 | `umskt` | Program | The CLI, the JSON parser, the embedded `keys.json` and the `umskt_core` objects. |
-| `libumskt` | Static library (`libumskt.a` or `umskt.lib`) | The `umskt_core` objects. Only if `UMSKT_BUILD_LIBRARY=ON`, on hosted targets. |
+| `libumskt` | Static or shared library (`libumskt.a`, `libumskt.so.1`, `umskt.lib`, `umskt.dll`) | The `umskt_core` objects and the C interface. Only if `UMSKT_BUILD_LIBRARY=ON`, on hosted targets. `BUILD_SHARED_LIBS` selects the type. |
+| `umskt_c_api_test` | Program | The C interface test. Only if `UMSKT_BUILD_TESTS=ON` and `UMSKT_BUILD_LIBRARY=ON`. |
 | `umskt_tests` | Program | The known-vector tests. Only if `UMSKT_BUILD_TESTS=ON`, on hosted targets. |
 
 The compile options and definitions of the freestanding Windows build apply to `umskt` and `umskt_core`. If you add an option for the freestanding build, add it to the two targets. Use the `UMSKT_COMPILE_TARGETS` list in `CMakeLists.txt` for this.
