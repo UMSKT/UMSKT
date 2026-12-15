@@ -25,6 +25,7 @@
 #include "pidgen3/PIDGEN3.h"
 #include "pidgen3/BINK1998.h"
 #include "pidgen3/BINK2002.h"
+#include "pidgen2/PIDGEN2.h"
 
 #include "../../include/umskt/umskt.h"
 
@@ -43,6 +44,10 @@ struct PIDGEN3_Curve {
 
 /* The values of the public header must agree with the internal values. */
 static_assert(UMSKT_PK_LENGTH == PK_LENGTH, "UMSKT_PK_LENGTH");
+static_assert(UMSKT_PIDGEN2_RETAIL == PIDGEN2::KEY_RETAIL && UMSKT_PIDGEN2_OFFICE == PIDGEN2::KEY_OFFICE &&
+                  UMSKT_PIDGEN2_OEM == PIDGEN2::KEY_OEM && UMSKT_PIDGEN2_INVALID == PIDGEN2::KEY_INVALID,
+              "UMSKT_PIDGEN2 types");
+static_assert(UMSKT_PIDGEN2_BUFFER_SIZE == PIDGEN2::KEY_BUFFER_SIZE, "UMSKT_PIDGEN2_BUFFER_SIZE");
 static_assert(UMSKT_CONFID_SUCCESS == SUCCESS && UMSKT_CONFID_ERR_UNLUCKY == ERR_UNLUCKY, "UMSKT_CONFID_ERR");
 
 /**
@@ -162,6 +167,44 @@ int PIDGEN3_BINK2002_Generate(const PIDGEN3_Curve *curve, uint32_t channelID, ui
     }
     memcpy(keyOut, pKey, sizeof(pKey));
     return 1;
+}
+
+/**
+ * Validate a PIDGEN2 key and give its fields.
+ */
+int PIDGEN2_Verify(const char *key, PIDGEN2_KeyInfo *infoOut) {
+    PIDGEN2::KeyInfo info;
+    PIDGEN2::KeyType type = PIDGEN2::Validate(key, &info);
+    if (infoOut) {
+        infoOut->type = (int)info.type;
+        infoOut->site = info.site;
+        infoOut->serial = info.serial;
+        infoOut->day = info.day;
+        infoOut->year = info.year;
+        infoOut->oemTail = info.oemTail;
+    }
+    return (int)type;
+}
+
+/**
+ * Generate a PIDGEN2 key from its fields.
+ */
+int PIDGEN2_Generate(const PIDGEN2_KeyInfo *info, char keyOut[UMSKT_PIDGEN2_BUFFER_SIZE]) {
+    PIDGEN2::KeyInfo in;
+    if (!info || !keyOut) {
+        return 0;
+    }
+    if (info->type < UMSKT_PIDGEN2_RETAIL || info->type > UMSKT_PIDGEN2_OEM) {
+        keyOut[0] = 0;
+        return 0;
+    }
+    in.type = (PIDGEN2::KeyType)info->type;
+    in.site = info->site;
+    in.serial = info->serial;
+    in.day = info->day;
+    in.year = info->year;
+    in.oemTail = info->oemTail;
+    return PIDGEN2::Generate(in, keyOut) ? 1 : 0;
 }
 
 /**

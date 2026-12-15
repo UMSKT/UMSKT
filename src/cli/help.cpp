@@ -27,7 +27,8 @@ void show_help(char *argv[]) {
     out_text("\t-c --channelid\tspecify which Channel Identifier to use (defaults to 640)\n");
     out_text("\t-s --serial\tspecifies a serial (eg. 123456) or comma-separated serial range\n\t\t\t(recommended for BINK2002, eg. 1234,5678) to use in the product ID (defaults to 0,999999)\n");
     out_text("\t-u --upgrade\tspecifies the Product Key will be an \"Upgrade\" version\n");
-    out_text("\t-V --validate\tproduct key to validate signature\n");
+    out_text("\t-V --validate\tproduct key to validate signature\n\t\t\t(a key of 10, 11 or 17 digits is validated as a PIDGEN2 key)\n");
+    out_text("\t-2 --pidgen2\tgenerate a PIDGEN2 key (Windows 95, NT 4.0, Office 97): \"RETAIL\", \"OFFICE\" or \"OEM\"\n\t\t\t(uses -c as the site ID and -s as the serial; OEM serials are 0 to 99999)\n");
     out_text("\t-N --nonewlines\tdisables newlines (for easier embedding in other apps)\n");
     out_text("\t-o --override\tDisables version check for confirmation IDs, if you need this send an issue on GitHub\n");
     out_text("\t-D --nodashes\tDisables dashes in product keys and confirmation IDs (for easier copy-pasting)\n");

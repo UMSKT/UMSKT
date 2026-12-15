@@ -10,6 +10,7 @@ The C interface can do these operations:
 
 * Validate and generate BINK1998 product keys (Windows XP and earlier).
 * Validate and generate BINK2002 product keys (Windows Server 2003 and later).
+* Validate and generate PIDGEN2 keys (Windows 95, Windows NT 4.0, Office 97): retail, Office 97 and OEM.
 * Generate confirmation IDs from installation IDs.
 
 The C++ classes of libumskt are internal. The library does not export them.
@@ -122,6 +123,8 @@ All functions are in `include/umskt/umskt.h`. The header has a documentation com
 | `UMSKT_PK_LENGTH` | 25 | Characters in a product key, without dashes. |
 | `UMSKT_PK_BUFFER_SIZE` | 26 | Size of a product key buffer, with the terminator. |
 | `UMSKT_CONFID_BUFFER_SIZE` | 49 | Size of a confirmation ID buffer, with the dashes and the terminator. |
+| `UMSKT_PIDGEN2_INVALID`, `UMSKT_PIDGEN2_RETAIL`, `UMSKT_PIDGEN2_OFFICE`, `UMSKT_PIDGEN2_OEM` | 0 to 3 | Types of PIDGEN2 keys. |
+| `UMSKT_PIDGEN2_BUFFER_SIZE` | 24 | Size of a PIDGEN2 key buffer, with the dashes and the terminator. |
 | `UMSKT_CONFID_MODE_*` | 0 to 5 | Product family for `ConfirmationID_Generate`. |
 | `UMSKT_CONFID_SUCCESS`, `UMSKT_CONFID_ERR_*` | 0 to 6 | Results of `ConfirmationID_Generate`. |
 
@@ -137,12 +140,15 @@ All functions are in `include/umskt/umskt.h`. The header has a documentation com
 | `PIDGEN3_BINK1998_Generate` | Generates a BINK1998 key from a serial. |
 | `PIDGEN3_BINK2002_Verify` | Validates a BINK2002 key and gives its serial. |
 | `PIDGEN3_BINK2002_Generate` | Generates a BINK2002 key from a channel ID, AuthInfo and a serial range. |
+| `PIDGEN2_Verify` | Validates a PIDGEN2 key. Gives its type (0 if not valid) and its fields in a `PIDGEN2_KeyInfo`. |
+| `PIDGEN2_Generate` | Generates a PIDGEN2 key from the fields in a `PIDGEN2_KeyInfo`. Adds the check digits. |
 | `ConfirmationID_Generate` | Generates a confirmation ID from an installation ID. |
 
 ### Rules
 
-* Give product keys without dashes. The functions write product keys without dashes.
-* Make the output buffers the size that the header tells (`UMSKT_PK_BUFFER_SIZE`, `UMSKT_CONFID_BUFFER_SIZE`).
+* Give PIDGEN3 product keys without dashes. The PIDGEN3 functions write keys without dashes.
+* PIDGEN2 keys can have dashes and the "OEM" group. `PIDGEN2_Generate` writes keys with dashes.
+* Make the output buffers the size that the header tells (`UMSKT_PK_BUFFER_SIZE`, `UMSKT_PIDGEN2_BUFFER_SIZE`, `UMSKT_CONFID_BUFFER_SIZE`).
 * Free each curve from `PIDGEN3_Curve_new` with `PIDGEN3_Curve_free`.
 * Do not use one curve in two threads at the same time.
 * `ConfirmationID_Generate` uses global data. Do not call it from two threads at the same time.
@@ -169,10 +175,21 @@ int main(void) {
 
 `tests/test_c_api.c` is a full example. It uses the BINK 2E and BINK 54 values.
 
+## PIDGEN2 key rules
+
+PIDGEN2 keys have no signature. These rules make a key valid:
+
+| Type | Format | Rules |
+| --- | --- | --- |
+| Retail | `CCC-NNNNNNK` | The site `CCC` is not 333, 444, 555, 666, 777, 888 or 999. The digit sum of `NNNNNNK` is a multiple of 7, and `K` is 1 to 7. |
+| Office 97 | `CCCE-NNNNNNK` | The retail rules. Also, `E` is the last digit of `CCC` plus 1 (after 9 it is 0). |
+| OEM | `DDDYY-OEM-0NNNNNK-TTTTT` | The day `DDD` is 0 to 366. The year `YY` is 95 to 99 or 00 to 02. The OEM group starts with 0, its digit sum is a multiple of 7 and `K` is 1 to 7. The tail `TTTTT` has no rule. |
+
+The type comes from the number of digits: 10, 11 or 17.
+
 ## Compatibility
 
 * Version 1 of the C interface replaces the earlier exports. The earlier exports took `EC_GROUP`, `EC_POINT` and `BIGNUM` pointers and C++ references. A program that used them must change to the `PIDGEN3_Curve` handle.
-* The interface does not include PIDGEN2 yet.
 * If a function changes, `UMSKT_API_VERSION` and the version in the shared library name change. Compare `UMSKT_GetApiVersion()` with `UMSKT_API_VERSION` to make sure that the header and the library agree.
 
 ## Tests

@@ -72,6 +72,29 @@ extern "C" {
 #define UMSKT_CONFID_ERR_UNKNOWN_VERSION 5     /**< The installation ID has an unknown version. */
 #define UMSKT_CONFID_ERR_UNLUCKY 6             /**< No confirmation ID is possible for this installation ID. */
 
+/* Types of PIDGEN2 keys (Windows 95, Windows NT 4.0, Office 97). */
+#define UMSKT_PIDGEN2_INVALID 0 /**< Not a valid PIDGEN2 key. */
+#define UMSKT_PIDGEN2_RETAIL 1  /**< Retail key: CCC-NNNNNNK. */
+#define UMSKT_PIDGEN2_OFFICE 2  /**< Office 97 key: CCCE-NNNNNNK. */
+#define UMSKT_PIDGEN2_OEM 3     /**< OEM key: DDDYY-OEM-0NNNNNK-TTTTT. */
+
+/** Size of a PIDGEN2 key buffer: the longest key with dashes and a terminator. */
+#define UMSKT_PIDGEN2_BUFFER_SIZE 24
+
+/**
+ * The fields of a PIDGEN2 key, without the check digits.
+ * Retail and Office keys use site and serial. OEM keys use day, year,
+ * serial and oemTail.
+ */
+typedef struct PIDGEN2_KeyInfo {
+    int type;         /**< One of the UMSKT_PIDGEN2_ values. */
+    uint32_t site;    /**< Site (channel) ID, 0 to 998. Not 333, 444, 555, 666, 777 or 888. */
+    uint32_t serial;  /**< Serial without the check digit: 0 to 999999, or 0 to 99999 for OEM. */
+    uint32_t day;     /**< OEM: day of the year, 1 to 366. */
+    uint32_t year;    /**< OEM: last two digits of the year: 95 to 99, or 0 to 2. */
+    uint32_t oemTail; /**< OEM: last group, 0 to 99999. */
+} PIDGEN2_KeyInfo;
+
 /**
  * The elliptic curve, the generator, the public key and (to generate keys)
  * the order and the private key of one BINK. The type is opaque.
@@ -166,6 +189,24 @@ UMSKT_API int PIDGEN3_BINK2002_Verify(const PIDGEN3_Curve *curve, uint32_t *seri
 UMSKT_API int PIDGEN3_BINK2002_Generate(const PIDGEN3_Curve *curve, uint32_t channelID, uint32_t authInfo,
                                         int upgrade, uint32_t serialMin, uint32_t serialMax,
                                         char keyOut[UMSKT_PK_BUFFER_SIZE]);
+
+/**
+ * Validate a PIDGEN2 key. The type comes from the number of digits.
+ *
+ * @param key Key, with or without dashes. The "OEM" group is permitted.
+ * @param infoOut Receives the fields of the key, if not NULL.
+ * @return The UMSKT_PIDGEN2_ type of the key if it is valid, else UMSKT_PIDGEN2_INVALID.
+ */
+UMSKT_API int PIDGEN2_Verify(const char *key, PIDGEN2_KeyInfo *infoOut);
+
+/**
+ * Generate a PIDGEN2 key from its fields. The function adds the check digits.
+ *
+ * @param info Fields of the key. info->type selects the format.
+ * @param keyOut Receives the key with dashes: UMSKT_PIDGEN2_BUFFER_SIZE bytes.
+ * @return 1 on success. 0 if a field is out of range or not permitted.
+ */
+UMSKT_API int PIDGEN2_Generate(const PIDGEN2_KeyInfo *info, char keyOut[UMSKT_PIDGEN2_BUFFER_SIZE]);
 
 /**
  * Generate a confirmation ID from an installation ID.

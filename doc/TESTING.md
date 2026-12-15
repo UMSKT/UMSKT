@@ -12,17 +12,19 @@ The tests examine these parts of libumskt:
 | `MiniEC` | `src/crypto/mini_ec.cpp` | Point addition and multiplication on the BINK 2E curve. |
 | `MiniSHA1` | SHA-1 | The FIPS 180 digests of `"abc"` and of the empty string. |
 | `Crypto` | `src/crypto/crypto.cpp`, `PIDGEN3::Curve` | The crypto classes: conversions, copy and move, word and modular operations, point arithmetic, SHA-1, loading a curve. |
+| `PIDGEN2` | `src/libumskt/pidgen2/PIDGEN2.cpp` | The mod 7 check digit, site IDs, retail, Office 97 and OEM keys, invalid keys, generate then validate. |
 | `PIDGEN3` | `src/libumskt/pidgen3/key.cpp`, `util.cpp` | Base24 coding and the curve parameters. |
 | `BINK1998` | `src/libumskt/pidgen3/BINK1998.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate. |
 | `BINK2002` | `src/libumskt/pidgen3/BINK2002.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate, serial range. |
 | `ConfID` | `src/libumskt/confid/confid.cpp` | Confirmation IDs for known installation IDs, and the error codes. |
-| `CAPI` | `include/umskt/umskt.h`, `src/libumskt/libumskt.cpp` | The C interface from a C99 program: known keys, generate then validate, invalid curves, confirmation IDs. Only if `UMSKT_BUILD_LIBRARY=ON`. |
+| `CAPI` | `include/umskt/umskt.h`, `src/libumskt/libumskt.cpp` | The C interface from a C99 program: known PIDGEN3 and PIDGEN2 keys, generate then validate, invalid curves, confirmation IDs. Only if `UMSKT_BUILD_LIBRARY=ON`. |
 
 The tests do not examine the CLI. The CI workflows examine the CLI.
 
 ## Sources of the test vectors
 
 - The known BINK1998 and BINK2002 keys are from the unit tests on the `neo-refactor` branch.
+- The PIDGEN2 keys 095-1111111, 0956-1111111 and 06099-OEM-0009516-11111 are from the PIDGEN2 unit tests on the `neo-refactor` branch. 111-1111111 is the well-known Windows 95 retail key.
 - The Windows installation ID is the CI test input.
 - The Office 2007 installation ID and product ID are from issue #90.
 - The expected confirmation IDs are the output of master at commit `769a3df`. They are regression vectors. They were not checked against a Microsoft activation server.

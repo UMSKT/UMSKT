@@ -43,7 +43,9 @@ enum MODE {
     MODE_BINK2002_GENERATE = 1,
     MODE_CONFIRMATION_ID = 2,
     MODE_BINK1998_VALIDATE = 3,
-    MODE_BINK2002_VALIDATE = 4
+    MODE_BINK2002_VALIDATE = 4,
+    MODE_PIDGEN2_GENERATE = 5,
+    MODE_PIDGEN2_VALIDATE = 6
 };
 
 /** Options from the command line. */
@@ -68,6 +70,7 @@ struct Options {
     int nodashes;
     int progress;
     int instidFromStdin;
+    int pidgen2Type;
     MODE applicationMode;
     ACTIVATION_ALGORITHM activationMode;
 };
@@ -131,6 +134,9 @@ int curve_load(const char *json, int length, const char *bink, Curve *curve);
 
 // pidgen.cpp: Product key generation and validation.
 int run_keys(Options *options, const char *json, int length);
+
+// pidgen2.cpp: PIDGEN2 key generation and validation (Windows 95, NT 4.0, Office 97).
+int run_pidgen2(Options *options);
 
 // confirmationid.cpp: Confirmation ID generation.
 int run_confirmation(Options *options);

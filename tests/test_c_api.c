@@ -53,14 +53,16 @@ static PIDGEN3_Curve *load(const TestCurve *c, int withPrivateKey) {
 }
 
 /**
- * Validate known keys, generate and validate new keys, and make a known
- * confirmation ID, through the C interface.
+ * Validate known keys, generate and validate new keys (PIDGEN3 and PIDGEN2),
+ * and make a known confirmation ID, through the C interface.
  *
  * @return 0 if all checks pass, else 1.
  */
 int main(void) {
     char key[UMSKT_PK_BUFFER_SIZE];
     char cid[UMSKT_CONFID_BUFFER_SIZE];
+    char p2key[UMSKT_PIDGEN2_BUFFER_SIZE];
+    PIDGEN2_KeyInfo p2info;
     uint32_t serial = 0;
     PIDGEN3_Curve *c2e, *c54, *verifyOnly;
     int i;
@@ -107,6 +109,32 @@ int main(void) {
                                   UMSKT_CONFID_MODE_WINDOWS, NULL, 0) == UMSKT_CONFID_SUCCESS);
     CHECK(strcmp(cid, "020052-539422-707952-510766-409626-387731-998883") == 0);
     CHECK(ConfirmationID_Generate("12345", cid, UMSKT_CONFID_MODE_WINDOWS, NULL, 0) == UMSKT_CONFID_ERR_TOO_SHORT);
+
+    /* PIDGEN2 keys. */
+    CHECK(PIDGEN2_Verify("111-1111111", NULL) == UMSKT_PIDGEN2_RETAIL);
+    CHECK(PIDGEN2_Verify("0956-1111111", NULL) == UMSKT_PIDGEN2_OFFICE);
+    CHECK(PIDGEN2_Verify("06099-OEM-0009516-11111", &p2info) == UMSKT_PIDGEN2_OEM);
+    CHECK(p2info.day == 60 && p2info.year == 99 && p2info.serial == 951 && p2info.oemTail == 11111);
+    CHECK(PIDGEN2_Verify("333-1111111", NULL) == UMSKT_PIDGEN2_INVALID);
+    CHECK(PIDGEN2_Verify(NULL, NULL) == UMSKT_PIDGEN2_INVALID);
+    memset(&p2info, 0, sizeof(p2info));
+    p2info.type = UMSKT_PIDGEN2_RETAIL;
+    p2info.site = 95;
+    p2info.serial = 111111;
+    CHECK(PIDGEN2_Generate(&p2info, p2key) == 1);
+    CHECK(strcmp(p2key, "095-1111111") == 0);
+    p2info.type = UMSKT_PIDGEN2_OEM;
+    p2info.day = 60;
+    p2info.year = 99;
+    p2info.serial = 951;
+    p2info.oemTail = 11111;
+    CHECK(PIDGEN2_Generate(&p2info, p2key) == 1);
+    CHECK(strcmp(p2key, "06099-OEM-0009516-11111") == 0);
+    p2info.year = 3;
+    CHECK(PIDGEN2_Generate(&p2info, p2key) == 0);
+    p2info.type = 9;
+    CHECK(PIDGEN2_Generate(&p2info, p2key) == 0);
+    CHECK(PIDGEN2_Generate(NULL, p2key) == 0);
 
     PIDGEN3_Curve_free(c2e);
     PIDGEN3_Curve_free(c54);

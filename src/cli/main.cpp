@@ -30,6 +30,10 @@ int main(int argc, char *argv[]) {
         show_help(argv);
         return 1;
     }
+    // PIDGEN2 keys do not use keys.json.
+    if (options.applicationMode == MODE_PIDGEN2_GENERATE || options.applicationMode == MODE_PIDGEN2_VALIDATE) {
+        return run_pidgen2(&options);
+    }
     if (options.verbose) {
         if (options.keysFilename[0] == 0) {
             out_text("Loading internal keys file\n");

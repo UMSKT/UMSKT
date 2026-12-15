@@ -142,6 +142,24 @@ int parse_command_line(int argc, char *argv[], Options *options) {
             }
             strncpy(options->keyToCheck, argv[++i], sizeof(options->keyToCheck) - 1);
             options->applicationMode = MODE_BINK1998_VALIDATE;
+        } else if (streq(arg, "-2") || streq(arg, "--pidgen2")) {
+            char type[16];
+            if (i == argc - 1) {
+                options->error = 1;
+                break;
+            }
+            upper_copy(type, argv[++i], (int)sizeof(type));
+            if (streq(type, "RETAIL")) {
+                options->pidgen2Type = PIDGEN2::KEY_RETAIL;
+            } else if (streq(type, "OFFICE")) {
+                options->pidgen2Type = PIDGEN2::KEY_OFFICE;
+            } else if (streq(type, "OEM")) {
+                options->pidgen2Type = PIDGEN2::KEY_OEM;
+            } else {
+                options->error = 1;
+                break;
+            }
+            options->applicationMode = MODE_PIDGEN2_GENERATE;
         } else if (streq(arg, "-N") || streq(arg, "--nonewlines")) {
             options->nonewlines = 1;
         } else if (streq(arg, "-o") || streq(arg, "--override")) {
@@ -152,6 +170,13 @@ int parse_command_line(int argc, char *argv[], Options *options) {
             options->progress = 1;
         } else {
             options->error = 1;
+        }
+    }
+    // A key of 10, 11 or 17 digits is a PIDGEN2 key. Validate it without a BINK.
+    if (options->applicationMode == MODE_BINK1998_VALIDATE) {
+        char digits[PIDGEN2::OEM_DIGITS + 1];
+        if (PIDGEN2::Normalize(options->keyToCheck, digits) != PIDGEN2::KEY_INVALID) {
+            options->applicationMode = MODE_PIDGEN2_VALIDATE;
         }
     }
     if ((options->activationMode == OFFICE_2K3 || options->activationMode == OFFICE_2K7) &&

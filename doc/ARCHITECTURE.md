@@ -26,7 +26,8 @@ This document gives the source layout of UMSKT and the build targets.
 | `progress.cpp` | Shows the progress bar. |
 | `util.cpp` | Parses numbers and reads files and the standard input. |
 | `keysfile.cpp` | Reads the BINK and product data from `keys.json`. |
-| `pidgen.cpp` | Generates and validates product keys. |
+| `pidgen.cpp` | Generates and validates PIDGEN3 (BINK) product keys. |
+| `pidgen2.cpp` | Generates and validates PIDGEN2 keys (`--pidgen2`, and `-V` with a key of 10, 11 or 17 digits). |
 | `confirmationid.cpp` | Generates confirmation IDs. |
 
 ## Crypto class model

@@ -175,6 +175,7 @@ set(UMSKT_SOURCES
     src/cli/util.cpp
     src/cli/keysfile.cpp
     src/cli/pidgen.cpp
+    src/cli/pidgen2.cpp
     src/cli/confirmationid.cpp
     src/windows/json.cpp
     ${UMSKT_KEYS_EMBED}
