@@ -38,14 +38,24 @@ struct ConfidParams {
     QWORD mulLo;        /**< Low 64 bits of the secret divisor multiplier. */
     QWORD mulHi;        /**< High 64 bits of the secret divisor multiplier. */
     BYTE iidKey[4];     /**< The key that Unmix uses on the installation ID. */
-};
 
-/** Windows XP and Server 2003. */
-extern const ConfidParams kWindowsParams;
-/** Office XP, Office 2003 and Office 2007. */
-extern const ConfidParams kOfficeParams;
-/** Plus! Digital Media Edition and Office Access. */
-extern const ConfidParams kPlusDmeParams;
+    /**
+     * Make the constants of a product family from the decimal strings of
+     * an "Activation" entry of keys.json. The function calculates the
+     * reciprocal of p and the non-residue.
+     *
+     * @param p The prime p of the field ("p"). It must be odd, more than
+     *          2^42 and less than 2^57.
+     * @param f The six coefficients of the curve polynomial ("x" "0" to "5"),
+     *          lowest degree first. Each must be less than p, and f[5] must be 1.
+     * @param priv The secret divisor multiplier, less than 2^128 ("priv").
+     * @param iidKey The key of the installation ID, less than 2^32 ("iid_key").
+     * @param out Receives the constants.
+     * @return false if a value is missing, is not a decimal number or is out of range.
+     */
+    static bool fromDecimal(const char *p, const char *const f[6], const char *priv, const char *iidKey,
+                            ConfidParams &out);
+};
 
 // The 64 x 64 = 128 bit multiplication is shared with the BN kernels.
 using umskt::mul128;

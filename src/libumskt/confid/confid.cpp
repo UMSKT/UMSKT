@@ -35,27 +35,6 @@ using namespace umskt::confid;
 namespace {
 
 /**
- * Get the constants of the product family of a mode.
- *
- * @param mode The mode.
- * @return The constants.
- */
-const ConfidParams &paramsFor(ConfidMode mode) {
-    switch (mode) {
-    case ConfidMode::Windows:
-        return kWindowsParams;
-    case ConfidMode::OfficeXP:
-    case ConfidMode::Office2K3:
-    case ConfidMode::Office2K7:
-        return kOfficeParams;
-    case ConfidMode::PlusDME:
-    case ConfidMode::OfficeAcc:
-        break;
-    }
-    return kPlusDmeParams;
-}
-
-/**
  * Find if a mode puts the byte 0x79 before the SHA-1 message in Mix and Unmix.
  *
  * @param mode The mode.
@@ -448,11 +427,29 @@ bool ConfirmationID::isValidMode(int mode) {
 }
 
 /**
+ * Get the name of the "Activation" entry of keys.json that has the constants of a mode.
+ */
+const char *ConfirmationID::activationName(ConfidMode mode) {
+    switch (mode) {
+    case ConfidMode::Windows:
+        return "Windows XP";
+    case ConfidMode::OfficeXP:
+    case ConfidMode::Office2K3:
+    case ConfidMode::Office2K7:
+        return "Office XP / Office 2003";
+    case ConfidMode::PlusDME:
+    case ConfidMode::OfficeAcc:
+        break;
+    }
+    return "Windows XP Plus! Digital Media Edition";
+}
+
+/**
  * Calculate the confirmation ID for an installation ID.
  */
-int ConfirmationID::Generate(const char *installation_id_str, char confirmation_id[49], ConfidMode mode,
-                             const char *productid, bool overrideVersion) {
-    const ConfidParams &params = paramsFor(mode);
+int ConfirmationID::Generate(const ConfidParams &params, const char *installation_id_str,
+                             char confirmation_id[49], ConfidMode mode, const char *productid,
+                             bool overrideVersion) {
     const Field F(params);
     const Jacobian J(F);
     const bool prefix = mixHasPrefix(mode);

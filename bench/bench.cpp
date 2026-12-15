@@ -24,6 +24,7 @@
 #include "crypto/crypto.h"
 #include "crypto/mini_openssl.h"
 #include "libumskt/confid/confid.h"
+#include "libumskt/confid/confid_math.h"
 #include "libumskt/pidgen3/BINK1998.h"
 #include "libumskt/pidgen3/BINK2002.h"
 
@@ -157,8 +158,19 @@ int main(int argc, char **argv) {
     measure("BINK2002 validate", [&]() { PIDGEN3::BINK2002::Verify(c54, NULL, key); });
 
     char cid[49];
+    umskt::confid::ConfidParams windows{};
+    if (!umskt::confid::ConfidParams::fromDecimal(kActWindows.p, kActWindows.x, kActWindows.priv,
+                                                  kActWindows.iidKey, windows)) {
+        fprintf(stderr, "The Windows XP activation constants are not valid.\n");
+        return 1;
+    }
+    measure("Confirmation ID constants from keys.json", [&]() {
+        umskt::confid::ConfidParams scratch{};
+        umskt::confid::ConfidParams::fromDecimal(kActWindows.p, kActWindows.x, kActWindows.priv,
+                                                 kActWindows.iidKey, scratch);
+    });
     measure("Confirmation ID (Windows)", [&]() {
-        ConfirmationID::Generate("253286028742154311079061239762245184619981623171292574", cid,
+        ConfirmationID::Generate(windows, "253286028742154311079061239762245184619981623171292574", cid,
                                  ConfidMode::Windows, NULL, false);
     });
     (void)k;

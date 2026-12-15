@@ -48,6 +48,10 @@ enum class ConfidMode : int {
     OfficeAcc = 5  /**< Office Access. */
 };
 
+namespace umskt::confid {
+struct ConfidParams;
+}
+
 class ConfirmationID {
 public:
     /**
@@ -59,10 +63,24 @@ public:
     static bool isValidMode(int mode);
 
     /**
+     * Get the name of the "Activation" entry of keys.json that has the
+     * constants of a mode.
+     *
+     * @param mode The mode.
+     * @return The entry name. Do not free it.
+     */
+    static const char *activationName(ConfidMode mode);
+
+    /**
      * Calculate the confirmation ID for an installation ID.
      *
      * The function has no shared state, so threads can call it at the same time.
      *
+     * @param params The constants of the product family of the mode, from the
+     *               "Activation" section of keys.json (ConfidParams::fromDecimal).
+     *               Windows uses "Windows XP"; Office XP, 2003 and 2007 use
+     *               "Office XP / Office 2003"; Plus! DME and Office Access use
+     *               "Windows XP Plus! Digital Media Edition".
      * @param installation_id_str The installation ID. Spaces and hyphens are ignored.
      * @param confirmation_id Receives the confirmation ID text (48 characters and a NUL).
      * @param mode The product family.
@@ -70,8 +88,9 @@ public:
      * @param overrideVersion true to accept an installation ID with an unknown version.
      * @return SUCCESS (0), or one of the ERR_* values.
      */
-    static int Generate(const char *installation_id_str, char confirmation_id[49], ConfidMode mode,
-                        const char *productid, bool overrideVersion);
+    static int Generate(const umskt::confid::ConfidParams &params, const char *installation_id_str,
+                        char confirmation_id[49], ConfidMode mode, const char *productid,
+                        bool overrideVersion);
 };
 
 #endif //UMSKT_CONFID_H

@@ -26,7 +26,7 @@ This document gives the source layout of UMSKT and the build targets.
 | `output.cpp` | Writes text to the standard output and the standard error output. |
 | `progress.cpp` | Shows the progress bar. `ProgressBar` implements the `ProgressSink` interface of libumskt. |
 | `util.cpp` | Parses numbers and reads files and the standard input. |
-| `keysfile.cpp` | Reads the BINK and product data from `keys.json`. `CurveStrings` frees its strings in its destructor. |
+| `keysfile.cpp` | Reads the BINK, product and activation data from `keys.json`. `CurveStrings` frees its strings in its destructor. `activation_load` makes the confirmation ID constants of one "Activation" entry. |
 | `pidgen.cpp` | Generates and validates PIDGEN3 (BINK) product keys. |
 | `pidgen2.cpp` | Generates and validates PIDGEN2 keys (`--pidgen2`, and `-V` with a key of 10, 11 or 17 digits). |
 | `confirmationid.cpp` | Generates confirmation IDs. |
@@ -83,6 +83,25 @@ Rules for the classes:
 
 A scheme gives only its own parts. The C++20 concept `umskt::KeyLayout` lists them: `Fields`, `kFieldBits`, `kSquareSignature`, `Pack`, `Unpack`, `verifyScalars`, `checkPoint` and `describe`. A scheme that does not have one of these parts does not compile. To add a scheme, write these parts and derive from `PIDGEN3::Scheme`.
 
+### Confirmation ID constants
+
+The constants of each product family are in the "Activation" section of `keys.json`. The library does not contain them.
+
+| keys.json entry | Modes |
+| --- | --- |
+| `Windows XP` | `Windows` |
+| `Office XP / Office 2003` | `OfficeXP`, `Office2K3`, `Office2K7` |
+| `Windows XP Plus! Digital Media Edition` | `PlusDME`, `OfficeAcc` |
+
+`ConfirmationID::activationName(mode)` gives the entry name for a mode. `ConfidParams::fromDecimal` makes a `ConfidParams` from the decimal strings `p`, `x` "0" to "5", `priv` and `iid_key`. It also calculates the two values that are not in `keys.json`:
+
+* The reciprocal ceil(2^170 / p), for the division in `Field::quotient`.
+* The smallest value that is not a square mod p (Euler's criterion), for the square root.
+
+`fromDecimal` refuses a p that is even or not between 2^42 and 2^57, a coefficient that is not less than p, a polynomial with f[5] not 1, a `priv` of 2^128 or more and an `iid_key` of 2^32 or more. The `mul` value of `keys.json` is not used.
+
+The CLI loads the entry for the mode and gives the constants to `ConfirmationID::Generate`. `Generate` does not change the constants, so threads can share them.
+
 ### Progress output
 
 The library sends progress reports to one `ProgressSink` (`src/libumskt/libumskt.h`). The interface has two functions: `report(phase, current, total)` and `lineBreak()`.
@@ -109,7 +128,7 @@ Refer to [LIBRARY.md](LIBRARY.md) for the functions and for the procedure to lin
 | `umskt_core` | CMake object library | All libumskt and crypto sources. The other targets use these objects. |
 | `umskt_cli_core` | CMake object library | The CLI sources without `main.cpp`, the JSON parser and the embedded `keys.json`. The program and the CLI tests use these objects. |
 | `umskt` | Program | `src/cli/main.cpp`, the `umskt_cli_core` objects and the `umskt_core` objects. |
-| `libumskt` | Static or shared library (`libumskt.a`, `libumskt.so.1`, `umskt.lib`, `umskt.dll`) | The `umskt_core` objects and the C interface. Only if `UMSKT_BUILD_LIBRARY=ON`, on hosted targets. `BUILD_SHARED_LIBS` selects the type. |
+| `libumskt` | Static or shared library (`libumskt.a`, `libumskt.so.2`, `umskt.lib`, `umskt.dll`) | The `umskt_core` objects and the C interface. Only if `UMSKT_BUILD_LIBRARY=ON`, on hosted targets. `BUILD_SHARED_LIBS` selects the type. |
 | `umskt_tests` | Program | The libumskt unit tests (GoogleTest). Only if `UMSKT_BUILD_TESTS=ON`. |
 | `umskt_cli_tests` | Program | The CLI unit tests (GoogleTest). Only if `UMSKT_BUILD_TESTS=ON`. |
 | `umskt_c_api_tests` | Program | The C interface unit tests (GoogleTest). Only if `UMSKT_BUILD_TESTS=ON` and `UMSKT_BUILD_LIBRARY=ON`. |

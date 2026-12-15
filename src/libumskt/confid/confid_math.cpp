@@ -12,29 +12,118 @@
 
 namespace umskt::confid {
 
-const ConfidParams kWindowsParams = {
-    0x16A6B036D7F2A79, 43,
-    {0x0, 0x21840136C85381, 0x44197B83892AD0, 0x1400606322B3B04, 0x1400606322B3B04, 0x1},
-    0x604FA6A1C6346A87, 0x2D351C6D04F8B,
-    0x04E21B9D10F127C1, 0x40DA7C36D44C,
-    {0x6A, 0xC8, 0x5E, 0xD4},
-};
+/**
+ * Read a decimal number of at most 128 bits.
+ *
+ * @param text The decimal digits. No sign and no spaces.
+ * @param lo Receives the low 64 bits.
+ * @param hi Receives the high 64 bits.
+ * @return false if the text is NULL, empty, has a character that is not a
+ *         digit, or the value is 2^128 or more.
+ */
+static bool parseDecimal128(const char *text, QWORD *lo, QWORD *hi) {
+    QWORD l = 0;
+    QWORD h = 0;
+    if (!text || !*text) {
+        return false;
+    }
+    for (; *text; text++) {
+        if (*text < '0' || *text > '9') {
+            return false;
+        }
+        // (h:l) = (h:l) * 10 + digit
+        QWORD carry;
+        QWORD nl = mul128(l, 10, &carry);
+        QWORD hh;
+        QWORD nh = mul128(h, 10, &hh);
+        if (hh) {
+            return false;
+        }
+        nh += carry;
+        if (nh < carry) {
+            return false;
+        }
+        QWORD digit = (QWORD)(*text - '0');
+        l = nl + digit;
+        if (l < digit) {
+            nh++;
+            if (nh == 0) {
+                return false;
+            }
+        }
+        h = nh;
+    }
+    *lo = l;
+    *hi = h;
+    return true;
+}
 
-const ConfidParams kOfficeParams = {
-    0x16E48DD18451FE9, 3,
-    {0x0, 0xE5F5ECD95C8FD2, 0xFF28276F11F61, 0xFB2BD9132627E6, 0xE5F5ECD95C8FD2, 0x1},
-    0x4FA8E4A40CDAE44A, 0x2CBAF12A59BBE,
-    0xEFE0302A1F7A5341, 0x01FB8CF48A70DF,
-    {0x5A, 0x30, 0xB9, 0xF3},
-};
+/**
+ * Read a decimal number of at most 64 bits.
+ *
+ * @param text The decimal digits.
+ * @param out Receives the value.
+ * @return false if the text is not valid or the value is 2^64 or more.
+ */
+static bool parseDecimal64(const char *text, QWORD *out) {
+    QWORD hi;
+    return parseDecimal128(text, out, &hi) && hi == 0;
+}
 
-const ConfidParams kPlusDmeParams = {
-    0x16A5DABA0605983, 2,
-    {0x334F24F75CAA0E, 0x1392FF62889BD7B, 0x135131863BA2DB8, 0x153208E78006010, 0x163694F26056DB, 0x1},
-    0x2C5C4D3654A594F0, 0x2D36C691A4EA5,
-    0x7C4254C43A5D1181, 0x01C61212ECE610,
-    {0x6A, 0xC8, 0x5E, 0xD4},
-};
+/**
+ * Make the constants of a product family from the decimal strings of keys.json.
+ */
+bool ConfidParams::fromDecimal(const char *p, const char *const f[6], const char *priv, const char *iidKey,
+                               ConfidParams &out) {
+    ConfidParams r{};
+    QWORD key;
+    if (!f || !parseDecimal64(p, &r.mod) || !parseDecimal128(priv, &r.mulLo, &r.mulHi) ||
+        !parseDecimal64(iidKey, &key)) {
+        return false;
+    }
+    // Field::quotient needs 2^42 < p < 2^57, and Tonelli-Shanks an odd p.
+    if (!(r.mod & 1) || r.mod <= (1ull << 42) || r.mod >= (1ull << 57) || key > 0xFFFFFFFFull) {
+        return false;
+    }
+    for (int i = 0; i < 6; i++) {
+        if (!parseDecimal64(f[i], &r.f[i]) || r.f[i] >= r.mod) {
+            return false;
+        }
+    }
+    if (r.f[5] != 1) {
+        return false;
+    }
+
+    // The key bytes are in big-endian order: 1791516372 = 0x6AC85ED4.
+    r.iidKey[0] = (BYTE)(key >> 24);
+    r.iidKey[1] = (BYTE)(key >> 16);
+    r.iidKey[2] = (BYTE)(key >> 8);
+    r.iidKey[3] = (BYTE)key;
+
+    // recip = ceil(2^170 / p). 2^170 = 2^42 * 2^128, and 2^42 < p, so the
+    // quotient has two 64-bit limbs.
+    QWORD rem;
+    QWORD qHi = umskt::div128(1ull << 42, 0, r.mod, &rem);
+    QWORD qLo = umskt::div128(rem, 0, r.mod, &rem);
+    if (rem != 0 && ++qLo == 0) {
+        qHi++;
+    }
+    r.recipLo = qLo;
+    r.recipHi = qHi;
+
+    // The smallest non-residue: n^((p - 1) / 2) = p - 1 (Euler's criterion).
+    const Field F(r);
+    QWORD n = 2;
+    while (F.pow(n, (r.mod - 1) / 2) != r.mod - 1) {
+        n++;
+        if (n >= r.mod) {
+            return false; // p is not prime.
+        }
+    }
+    r.nonResidue = n;
+    out = r;
+    return true;
+}
 
 /** Calculate (x + y) mod p. */
 QWORD Field::add(QWORD x, QWORD y) const {

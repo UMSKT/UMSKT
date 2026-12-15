@@ -223,6 +223,34 @@ TEST(CliKeysFile, EmbeddedCurve) {
 }
 
 /**
+ * The embedded keys.json has the three "Activation" entries. Their
+ * constants are the same as the test vectors, and each mode finds its
+ * entry. An unknown entry gives an error.
+ */
+TEST(CliKeysFile, EmbeddedActivation) {
+    int length = 0;
+    char *json = read_embedded(&length);
+    ASSERT_NE(json, nullptr);
+
+    const TestActivation *all[] = {&kActWindows, &kActOffice, &kActPlusDme};
+    for (const TestActivation *act : all) {
+        umskt::confid::ConfidParams fromFile{}, fromVector{};
+        ASSERT_TRUE(activation_load(json, length, act->name, fromFile)) << act->name;
+        ASSERT_TRUE(umskt::confid::ConfidParams::fromDecimal(act->p, act->x, act->priv, act->iidKey, fromVector));
+        EXPECT_EQ(memcmp(&fromFile, &fromVector, sizeof(fromFile)), 0) << act->name;
+    }
+    for (int mode = 0; mode <= 5; mode++) {
+        umskt::confid::ConfidParams params{};
+        EXPECT_TRUE(activation_load(json, length, ConfirmationID::activationName((ConfidMode)mode), params))
+            << "mode " << mode;
+    }
+    umskt::confid::ConfidParams params{};
+    EXPECT_FALSE(activation_load(json, length, "Windows 98", params));
+    EXPECT_FALSE(activation_load(json, length, nullptr, params));
+    free(json);
+}
+
+/**
  * Each MODE has one command. Only the PIDGEN2 commands run without keys.json.
  */
 TEST(CliCommands, TableCoversEveryMode) {

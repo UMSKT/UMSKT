@@ -9,6 +9,32 @@
 #include "cli.h"
 
 /**
+ * Get a string from keys.json by its path of object keys, as a new string.
+ *
+ * @param json Text of keys.json.
+ * @param length Length of the text.
+ * @param path The object keys, from the top level down, for example
+ *             {"BINK", "2E", "g", "x"}.
+ * @param depth The number of keys in path.
+ * @param out Receives a new string that the caller frees with free().
+ * @return 1 if the value was found, else 0.
+ */
+static int json_path_dup(const char *json, int length, const char *const *path, int depth, char **out) {
+    JsonSpan value;
+    value.p = json;
+    value.n = length;
+    for (int i = 0; i < depth; i++) {
+        JsonSpan next;
+        if (!json_object_find(value.p, value.n, path[i], &next)) {
+            return 0;
+        }
+        value = next;
+    }
+    *out = json_string_dup(&value);
+    return *out != NULL;
+}
+
+/**
  * Get one field of a BINK from keys.json as a new string.
  *
  * @param json Text of keys.json.
@@ -20,27 +46,44 @@
  * @return 1 if the field was found, else 0.
  */
 static int bink_field(const char *json, int length, const char *bink, const char *field, const char *sub, char **out) {
-    JsonSpan root;
-    JsonSpan curve;
-    JsonSpan value;
-    JsonSpan nested;
-    if (!json_object_find(json, length, "BINK", &root)) {
-        return 0;
-    }
-    if (!json_object_find(root.p, root.n, bink, &curve)) {
-        return 0;
-    }
-    if (!json_object_find(curve.p, curve.n, field, &value)) {
-        return 0;
-    }
-    if (sub) {
-        if (!json_object_find(value.p, value.n, sub, &nested)) {
-            return 0;
+    const char *path[] = {"BINK", bink, field, sub};
+    return json_path_dup(json, length, path, sub ? 4 : 3, out);
+}
+
+/**
+ * Load the confirmation ID constants of one "Activation" entry of keys.json.
+ *
+ * @param json Text of keys.json.
+ * @param length Length of the text.
+ * @param name The entry name, from ConfirmationID::activationName().
+ * @param out Receives the constants.
+ * @return true if the entry was found and its values are valid.
+ */
+bool activation_load(const char *json, int length, const char *name, umskt::confid::ConfidParams &out) {
+    static const char *const kDigits[6] = {"0", "1", "2", "3", "4", "5"};
+    // Slots: 0 = p, 1 to 6 = x[0..5], 7 = priv, 8 = iid_key.
+    char *text[9] = {NULL};
+    const char *path[4] = {"Activation", name, NULL, NULL};
+    bool ok = json != NULL && name != NULL;
+    for (int i = 0; ok && i < 9; i++) {
+        int depth = 3;
+        if (i == 0) {
+            path[2] = "p";
+        } else if (i <= 6) {
+            path[2] = "x";
+            path[3] = kDigits[i - 1];
+            depth = 4;
+        } else {
+            path[2] = (i == 7) ? "priv" : "iid_key";
         }
-        value = nested;
+        ok = json_path_dup(json, length, path, depth, &text[i]) != 0;
     }
-    *out = json_string_dup(&value);
-    return *out != NULL;
+    const char *const x[6] = {text[1], text[2], text[3], text[4], text[5], text[6]};
+    ok = ok && umskt::confid::ConfidParams::fromDecimal(text[0], x, text[7], text[8], out);
+    for (char *t : text) {
+        free(t);
+    }
+    return ok;
 }
 
 /**

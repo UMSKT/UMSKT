@@ -22,6 +22,7 @@
 
 #include "libumskt.h"
 #include "confid/confid.h"
+#include "confid/confid_math.h"
 #include "pidgen3/PIDGEN3.h"
 #include "pidgen3/BINK1998.h"
 #include "pidgen3/BINK2002.h"
@@ -230,16 +231,59 @@ int PIDGEN2_Generate(const PIDGEN2_KeyInfo *info, char keyOut[UMSKT_PIDGEN2_BUFF
 }
 
 /**
+ * The C type of the confirmation ID constants: one ConfidParams.
+ */
+struct ConfirmationID_Params {
+    umskt::confid::ConfidParams params;
+};
+
+/**
+ * Get the name of the "Activation" entry of keys.json for a mode.
+ */
+const char *ConfirmationID_ActivationName(int mode) {
+    if (!ConfirmationID::isValidMode(mode)) {
+        return NULL;
+    }
+    return ConfirmationID::activationName((ConfidMode)mode);
+}
+
+/**
+ * Load the constants of a product family from decimal strings.
+ */
+ConfirmationID_Params *ConfirmationID_Params_new(const char *p, const char *const x[6], const char *priv,
+                                                 const char *iidKey) {
+    umskt::confid::ConfidParams params;
+    if (!umskt::confid::ConfidParams::fromDecimal(p, x, priv, iidKey, params)) {
+        return NULL;
+    }
+    // malloc, as in PIDGEN3_Curve_new: the type is trivial, and some
+    // targets have no global operator new.
+    ConfirmationID_Params *out = (ConfirmationID_Params *)malloc(sizeof(ConfirmationID_Params));
+    if (out) {
+        out->params = params;
+    }
+    return out;
+}
+
+/**
+ * Free constants from ConfirmationID_Params_new().
+ */
+void ConfirmationID_Params_free(ConfirmationID_Params *params) {
+    free(params);
+}
+
+/**
  * Generate a confirmation ID from an installation ID.
  */
-int ConfirmationID_Generate(const char *installationID, char confirmationIDOut[UMSKT_CONFID_BUFFER_SIZE],
-                            int mode, const char *productID, int overrideVersion) {
+int ConfirmationID_Generate(const ConfirmationID_Params *params, const char *installationID,
+                            char confirmationIDOut[UMSKT_CONFID_BUFFER_SIZE], int mode, const char *productID,
+                            int overrideVersion) {
     if (!installationID || !confirmationIDOut) {
         return UMSKT_CONFID_ERR_TOO_SHORT;
     }
-    if (!ConfirmationID::isValidMode(mode)) {
+    if (!params || !ConfirmationID::isValidMode(mode)) {
         return UMSKT_CONFID_ERR_UNKNOWN_VERSION;
     }
-    return ConfirmationID::Generate(installationID, confirmationIDOut, (ConfidMode)mode, productID,
-                                    overrideVersion != 0);
+    return ConfirmationID::Generate(params->params, installationID, confirmationIDOut, (ConfidMode)mode,
+                                    productID, overrideVersion != 0);
 }

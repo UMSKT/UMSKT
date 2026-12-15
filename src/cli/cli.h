@@ -16,6 +16,7 @@
 #include "../libumskt/pidgen3/BINK1998.h"
 #include "../libumskt/pidgen3/BINK2002.h"
 #include "../libumskt/confid/confid.h"
+#include "../libumskt/confid/confid_math.h"
 #include "../windows/json.h"
 #include "../keys_embed.h"
 #ifdef UMSKT_FREESTANDING
@@ -236,6 +237,7 @@ int parse_command_line(int argc, char *argv[], Options *options);
 
 // keysfile.cpp: Access to the BINK and product data in keys.json.
 int list_products(const char *json, int length);
+bool activation_load(const char *json, int length, const char *name, umskt::confid::ConfidParams &out);
 
 // pidgen.cpp: PIDGEN3 product key generation and validation.
 int run_bink1998_generate(Options *options, const char *json, int length);

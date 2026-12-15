@@ -19,8 +19,8 @@ The C++ classes of libumskt are internal. The library does not export them.
 
 | Target | Static library | Shared library |
 | --- | --- | --- |
-| Linux, FreeBSD | `libumskt.a` | `libumskt.so.1` |
-| macOS | `libumskt.a` | `libumskt.1.dylib` |
+| Linux, FreeBSD | `libumskt.a` | `libumskt.so.2` |
+| macOS | `libumskt.a` | `libumskt.2.dylib` |
 | Windows with MSVC | `umskt.lib` | `umskt.dll` and the import library `umskt.lib` |
 | Freestanding Windows, MS-DOS (clang-retro) | No | No |
 | Emscripten | No | No |
@@ -105,11 +105,23 @@ On Windows, `UMSKT_STATIC` is necessary with the static library. Without it, the
 ```python
 import ctypes
 
-lib = ctypes.CDLL("libumskt.so.1")
+import json
+
+lib = ctypes.CDLL("libumskt.so.2")
+lib.ConfirmationID_Params_new.restype = ctypes.c_void_p
+lib.ConfirmationID_ActivationName.restype = ctypes.c_char_p
+
+mode = 0  # UMSKT_CONFID_MODE_WINDOWS
+entry = json.load(open("keys.json"))["Activation"][lib.ConfirmationID_ActivationName(mode).decode()]
+x = (ctypes.c_char_p * 6)(*[entry["x"][str(i)].encode() for i in range(6)])
+params = ctypes.c_void_p(lib.ConfirmationID_Params_new(
+    entry["p"].encode(), x, entry["priv"].encode(), entry["iid_key"].encode()))
+
 out = ctypes.create_string_buffer(49)
 result = lib.ConfirmationID_Generate(
-    b"253286028742154311079061239762245184619981623171292574", out, 0, None, 0)
+    params, b"253286028742154311079061239762245184619981623171292574", out, mode, None, 0)
 print(result, out.value.decode())
+lib.ConfirmationID_Params_free(params)
 ```
 
 ## Interface
@@ -120,7 +132,7 @@ All functions are in `include/umskt/umskt.h`. The header has a documentation com
 
 | Constant | Value | Meaning |
 | --- | --- | --- |
-| `UMSKT_API_VERSION` | 1 | Version of the C interface. |
+| `UMSKT_API_VERSION` | 2 | Version of the C interface. |
 | `UMSKT_VERSION_MAJOR`, `UMSKT_VERSION_MINOR`, `UMSKT_VERSION_PATCH`, `UMSKT_VERSION_STRING` | For example 0, 5, 0 and `"0.5.0"` | Release version of the header, from `umskt/version.h`. Refer to [RELEASING.md](RELEASING.md). |
 | `UMSKT_PK_LENGTH` | 25 | Characters in a product key, without dashes. |
 | `UMSKT_PK_BUFFER_SIZE` | 26 | Size of a product key buffer, with the terminator. |
@@ -145,7 +157,10 @@ All functions are in `include/umskt/umskt.h`. The header has a documentation com
 | `PIDGEN3_BINK2002_Generate` | Generates a BINK2002 key from a channel ID, AuthInfo and a serial range. |
 | `PIDGEN2_Verify` | Validates a PIDGEN2 key. Gives its type (0 if not valid) and its fields in a `PIDGEN2_KeyInfo`. |
 | `PIDGEN2_Generate` | Generates a PIDGEN2 key from the fields in a `PIDGEN2_KeyInfo`. Adds the check digits. |
-| `ConfirmationID_Generate` | Generates a confirmation ID from an installation ID. |
+| `ConfirmationID_ActivationName` | Gives the name of the `keys.json` "Activation" entry for a mode, for example `"Windows XP"`. Gives NULL for an unknown mode. |
+| `ConfirmationID_Params_new` | Loads the constants of one product family from the decimal strings of an "Activation" entry (`p`, `x` "0" to "5", `priv`, `iid_key`). Gives NULL if a value is not valid. |
+| `ConfirmationID_Params_free` | Frees the constants. NULL is permitted. |
+| `ConfirmationID_Generate` | Generates a confirmation ID from an installation ID, with the constants of the product family of the mode. |
 
 ### Rules
 
@@ -154,7 +169,9 @@ All functions are in `include/umskt/umskt.h`. The header has a documentation com
 * Make the output buffers the size that the header tells (`UMSKT_PK_BUFFER_SIZE`, `UMSKT_PIDGEN2_BUFFER_SIZE`, `UMSKT_CONFID_BUFFER_SIZE`).
 * Free each curve from `PIDGEN3_Curve_new` with `PIDGEN3_Curve_free`.
 * Do not use one curve in two threads at the same time.
-* `ConfirmationID_Generate` uses global data. Do not call it from two threads at the same time.
+* Free each `ConfirmationID_Params` with `ConfirmationID_Params_free`.
+* Give `ConfirmationID_Generate` the constants of the entry that `ConfirmationID_ActivationName(mode)` names. Other constants give a wrong confirmation ID.
+* Many threads can use one `ConfirmationID_Params` at the same time. `ConfirmationID_Generate` does not change it.
 
 ### Example
 
@@ -193,6 +210,7 @@ The type comes from the number of digits: 10, 11 or 17.
 ## Compatibility
 
 * Version 1 of the C interface replaces the earlier exports. The earlier exports took `EC_GROUP`, `EC_POINT` and `BIGNUM` pointers and C++ references. A program that used them must change to the `PIDGEN3_Curve` handle.
+* Version 2 of the C interface moves the confirmation ID constants to `keys.json`. `ConfirmationID_Generate` has a new first parameter, the constants from `ConfirmationID_Params_new`. The library does not contain the constants. A program that used version 1 must load the "Activation" entry of `keys.json` and give it to `ConfirmationID_Generate`.
 * If a function changes, `UMSKT_API_VERSION` and the version in the shared library name change. Compare `UMSKT_GetApiVersion()` with `UMSKT_API_VERSION` to make sure that the header and the library agree.
 
 ## Tests

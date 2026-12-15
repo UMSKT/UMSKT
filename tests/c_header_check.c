@@ -24,6 +24,8 @@ int umskt_c_header_check(void) {
     PIDGEN2_KeyInfo info;
     PIDGEN3_Curve *curve = PIDGEN3_Curve_new("1", "0", "0", "0", "0", "0", "0", NULL, NULL);
     uint32_t serial = 0;
+    static const char *const x[6] = {"0", "0", "0", "0", "0", "1"};
+    ConfirmationID_Params *params;
     (void)PIDGEN3_Curve_canGenerate(curve);
     (void)PIDGEN3_BINK1998_Verify(curve, "");
     (void)PIDGEN3_BINK1998_Generate(curve, 0, 0, key);
@@ -32,7 +34,10 @@ int umskt_c_header_check(void) {
     PIDGEN3_Curve_free(curve);
     (void)PIDGEN2_Verify("", &info);
     (void)PIDGEN2_Generate(&info, p2key);
-    (void)ConfirmationID_Generate("", cid, UMSKT_CONFID_MODE_WINDOWS, NULL, 0);
+    params = ConfirmationID_Params_new("102011604035381881", x, "1", "1");
+    (void)ConfirmationID_ActivationName(UMSKT_CONFID_MODE_WINDOWS);
+    (void)ConfirmationID_Generate(params, "", cid, UMSKT_CONFID_MODE_WINDOWS, NULL, 0);
+    ConfirmationID_Params_free(params);
     (void)UMSKT_GetVersionString();
     return UMSKT_GetApiVersion();
 }

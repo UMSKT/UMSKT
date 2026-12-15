@@ -154,14 +154,43 @@ TEST(CAPIPidgen2, VerifyAndGenerate) {
 }
 
 /**
- * Confirmation IDs: a known installation ID and a too short one.
+ * Confirmation IDs: a known installation ID and a too short one, with the
+ * constants loaded from the keys.json strings.
  */
 TEST(CAPIConfirmationID, Generate) {
+    ASSERT_STREQ(ConfirmationID_ActivationName(UMSKT_CONFID_MODE_WINDOWS), kActWindows.name);
+    ConfirmationID_Params *params =
+        ConfirmationID_Params_new(kActWindows.p, kActWindows.x, kActWindows.priv, kActWindows.iidKey);
+    ASSERT_NE(params, nullptr);
     char cid[UMSKT_CONFID_BUFFER_SIZE];
-    ASSERT_EQ(ConfirmationID_Generate("253286028742154311079061239762245184619981623171292574", cid,
+    ASSERT_EQ(ConfirmationID_Generate(params, "253286028742154311079061239762245184619981623171292574", cid,
                                       UMSKT_CONFID_MODE_WINDOWS, NULL, 0),
               UMSKT_CONFID_SUCCESS);
     EXPECT_STREQ(cid, "020052-539422-707952-510766-409626-387731-998883");
-    EXPECT_EQ(ConfirmationID_Generate("12345", cid, UMSKT_CONFID_MODE_WINDOWS, NULL, 0),
+    EXPECT_EQ(ConfirmationID_Generate(params, "12345", cid, UMSKT_CONFID_MODE_WINDOWS, NULL, 0),
               UMSKT_CONFID_ERR_TOO_SHORT);
+    ConfirmationID_Params_free(params);
+}
+
+/**
+ * Each mode names its keys.json entry. Unknown modes, bad strings and NULL
+ * constants are refused.
+ */
+TEST(CAPIConfirmationID, ParamsAndNames) {
+    EXPECT_STREQ(ConfirmationID_ActivationName(UMSKT_CONFID_MODE_OFFICE_XP), kActOffice.name);
+    EXPECT_STREQ(ConfirmationID_ActivationName(UMSKT_CONFID_MODE_OFFICE_2K3), kActOffice.name);
+    EXPECT_STREQ(ConfirmationID_ActivationName(UMSKT_CONFID_MODE_OFFICE_2K7), kActOffice.name);
+    EXPECT_STREQ(ConfirmationID_ActivationName(UMSKT_CONFID_MODE_PLUS_DME), kActPlusDme.name);
+    EXPECT_STREQ(ConfirmationID_ActivationName(UMSKT_CONFID_MODE_OFFICE_ACC), kActPlusDme.name);
+    EXPECT_EQ(ConfirmationID_ActivationName(6), nullptr);
+    EXPECT_EQ(ConfirmationID_ActivationName(-1), nullptr);
+
+    EXPECT_EQ(ConfirmationID_Params_new("4", kActWindows.x, kActWindows.priv, kActWindows.iidKey), nullptr);
+    EXPECT_EQ(ConfirmationID_Params_new(kActWindows.p, NULL, kActWindows.priv, kActWindows.iidKey), nullptr);
+    ConfirmationID_Params_free(NULL);
+
+    char cid[UMSKT_CONFID_BUFFER_SIZE];
+    EXPECT_EQ(ConfirmationID_Generate(NULL, "253286028742154311079061239762245184619981623171292574", cid,
+                                      UMSKT_CONFID_MODE_WINDOWS, NULL, 0),
+              UMSKT_CONFID_ERR_UNKNOWN_VERSION);
 }

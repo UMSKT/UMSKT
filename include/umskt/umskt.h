@@ -46,7 +46,7 @@ extern "C" {
 #endif
 
 /** Version of the C interface. It changes when a function changes. */
-#define UMSKT_API_VERSION 1
+#define UMSKT_API_VERSION 2
 
 /** Characters in a product key, without dashes and terminator. */
 #define UMSKT_PK_LENGTH 25
@@ -102,6 +102,12 @@ typedef struct PIDGEN2_KeyInfo {
  * the order and the private key of one BINK. The type is opaque.
  */
 typedef struct PIDGEN3_Curve PIDGEN3_Curve;
+
+/**
+ * The constants of one confirmation ID product family, from the
+ * "Activation" section of keys.json. The type is opaque.
+ */
+typedef struct ConfirmationID_Params ConfirmationID_Params;
 
 /**
  * Get the version of the C interface of the library.
@@ -218,8 +224,40 @@ UMSKT_API int PIDGEN2_Verify(const char *key, PIDGEN2_KeyInfo *infoOut);
 UMSKT_API int PIDGEN2_Generate(const PIDGEN2_KeyInfo *info, char keyOut[UMSKT_PIDGEN2_BUFFER_SIZE]);
 
 /**
+ * Get the name of the "Activation" entry of keys.json for a mode.
+ *
+ * @param mode One of the UMSKT_CONFID_MODE_ values.
+ * @return The entry name, for example "Windows XP", or NULL for an unknown
+ *         mode. Do not free it.
+ */
+UMSKT_API const char *ConfirmationID_ActivationName(int mode);
+
+/**
+ * Load the constants of a product family from decimal strings, as in the
+ * "Activation" section of keys.json.
+ *
+ * @param p The prime of the field ("p").
+ * @param x The six curve coefficients ("x" "0" to "5"), lowest degree first.
+ * @param priv The secret divisor multiplier ("priv").
+ * @param iidKey The key of the installation ID ("iid_key").
+ * @return The constants, or NULL if a value is not valid. Free them with
+ *         ConfirmationID_Params_free().
+ */
+UMSKT_API ConfirmationID_Params *ConfirmationID_Params_new(const char *p, const char *const x[6],
+                                                           const char *priv, const char *iidKey);
+
+/**
+ * Free constants from ConfirmationID_Params_new().
+ *
+ * @param params The constants, or NULL.
+ */
+UMSKT_API void ConfirmationID_Params_free(ConfirmationID_Params *params);
+
+/**
  * Generate a confirmation ID from an installation ID.
  *
+ * @param params The constants of the product family of the mode: the
+ *               "Activation" entry that ConfirmationID_ActivationName(mode) names.
  * @param installationID Installation ID. Dashes and spaces are permitted.
  * @param confirmationIDOut Receives the confirmation ID: UMSKT_CONFID_BUFFER_SIZE bytes.
  * @param mode Product family: one of the UMSKT_CONFID_MODE_ values. Other values give UMSKT_CONFID_ERR_UNKNOWN_VERSION.
@@ -227,9 +265,11 @@ UMSKT_API int PIDGEN2_Generate(const PIDGEN2_KeyInfo *info, char keyOut[UMSKT_PI
  *                  UMSKT_CONFID_MODE_OFFICE_2K7. Else NULL.
  * @param overrideVersion 1 to skip the version check of the installation ID, else 0.
  * @return UMSKT_CONFID_SUCCESS, or one of the UMSKT_CONFID_ERR_ values.
+ *         UMSKT_CONFID_ERR_UNKNOWN_VERSION also if params is NULL.
  */
-UMSKT_API int ConfirmationID_Generate(const char *installationID, char confirmationIDOut[UMSKT_CONFID_BUFFER_SIZE],
-                                      int mode, const char *productID, int overrideVersion);
+UMSKT_API int ConfirmationID_Generate(const ConfirmationID_Params *params, const char *installationID,
+                                      char confirmationIDOut[UMSKT_CONFID_BUFFER_SIZE], int mode,
+                                      const char *productID, int overrideVersion);
 
 #ifdef __cplusplus
 }

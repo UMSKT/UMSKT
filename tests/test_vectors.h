@@ -44,4 +44,36 @@ static const TestCurve kBink54 = {
     "5622613991231344109", "1285511085175426271"
 };
 
+/**
+ * Constants of one confirmation ID product family, as decimal strings.
+ */
+typedef struct TestActivation {
+    const char *name;         /**< Name of the entry in the "Activation" section of keys.json. */
+    const char *p;            /**< The prime of the field. */
+    const char *const x[6];   /**< The curve polynomial, lowest degree first. */
+    const char *priv;         /**< The secret divisor multiplier. */
+    const char *iidKey;       /**< The key of the installation ID. */
+} TestActivation;
+
+/** "Windows XP" from keys.json. */
+static const TestActivation kActWindows = {
+    "Windows XP", "102011604035381881",
+    {"0", "9433814980383617", "19168316694801104", "90078616228674308", "90078616228674308", "1"},
+    "1315384396487572637498562978064321", "1791516372"
+};
+
+/** "Office XP / Office 2003" from keys.json. */
+static const TestActivation kActOffice = {
+    "Office XP / Office 2003", "103099955908255721",
+    {"0", "64728167274549202", "4488766805843809", "70698430483539942", "64728167274549202", "1"},
+    "10294349293510589382098112327865153", "1513142771"
+};
+
+/** "Windows XP Plus! Digital Media Edition" from keys.json. */
+static const TestActivation kActPlusDme = {
+    "Windows XP Plus! Digital Media Edition", "101996933280717187",
+    {"14442243999705614", "88154401999011195", "86996763276881336", "95455813375647760", "6252462837094107", "1"},
+    "9209645924106233736589866839118209", "1791516372"
+};
+
 #endif // UMSKT_TEST_VECTORS_H

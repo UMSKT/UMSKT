@@ -27,11 +27,12 @@ The test suites are:
 | `KeyLayoutTest` | `src/libumskt/pidgen3/Scheme.h` | A typed test for each scheme: Unpack, Pack and Base24 give the same raw value for 2000 keys. The `KeyLayout` concept is checked at compile time. |
 | `Progress` | `src/libumskt/debugoutput.cpp` | A `ProgressSink` receives the reports of a key search, and the C callback adapter of `setProgress`. |
 | `ConfID` | `src/libumskt/confid/confid.cpp`, `confid_math.cpp` | Confirmation IDs for known installation IDs, the error codes, the field laws of `Residue`, an invalid `ConfidMode`, and two threads with different modes at the same time. |
+| `ConfIDParams` | `src/libumskt/confid/confid_math.cpp` | `ConfidParams::fromDecimal` makes the same constants as the former built-in constants, for the three product families. It refuses values that are not valid. |
 | `CliOptions` | `src/cli/options.cpp` | The defaults and each option group, `--help`, `--version` and errors. |
 | `CliUtil` | `src/cli/util.cpp` | Decimal and hexadecimal parsing and the string helpers. |
-| `CliKeysFile` | `src/cli/keysfile.cpp` | The embedded keys file, a missing keys file, and `CurveStrings` after a failed load. |
+| `CliKeysFile` | `src/cli/keysfile.cpp` | The embedded keys file, a missing keys file, `CurveStrings` after a failed load, and the three "Activation" entries for each mode. |
 | `CliCommands` | `src/cli/commands.cpp` | The command table has one command for each mode. |
-| `CAPI`, `CAPIVersion`, `CAPIPidgen2`, `CAPIConfirmationID` | `src/libumskt/libumskt.cpp` | Version values, curve loading, known keys, generate then validate, PIDGEN2 and confirmation IDs through the C interface. |
+| `CAPI`, `CAPIVersion`, `CAPIPidgen2`, `CAPIConfirmationID` | `src/libumskt/libumskt.cpp` | Version values, curve loading, known keys, generate then validate, PIDGEN2, confirmation ID constants and confirmation IDs through the C interface. |
 
 `c_header_check.c` is not a test program. It is compiled as C89 with `-pedantic -Werror`. If `umskt.h` is not valid C89, the build stops.
 
@@ -41,6 +42,7 @@ The test suites are:
 - The PIDGEN2 keys 095-1111111, 0956-1111111 and 06099-OEM-0009516-11111 are from the PIDGEN2 unit tests on the `neo-refactor` branch. 111-1111111 is the well-known Windows 95 retail key.
 - The Windows installation ID is the CI test input.
 - The Office 2007 installation ID and product ID are from issue #90.
+- The confirmation ID constants (`kActWindows`, `kActOffice`, `kActPlusDme` in `test_vectors.h`) are copies of the "Activation" section of `keys.json`. The Plus! Digital Media Edition `priv` was corrected in `keys.json` to the multiplier that master uses.
 - The expected confirmation IDs are the output of master at commit `769a3df`. They are regression vectors. They were not checked against a Microsoft activation server.
 
 ## Requirements

@@ -13,13 +13,11 @@
  * show it.
  *
  * @param options Parsed options.
- * @param json Not used: a confirmation ID does not use keys.json.
- * @param length Not used.
- * @return Exit code of the program: 0 on success, 1 on error.
+ * @param json Contents of keys.json. The "Activation" section gives the curve constants.
+ * @param length Length of json in bytes.
+ * @return Exit code of the program: 0 on success, 1 on error, 2 when keys.json has no usable constants.
  */
 int run_confirmation(Options *options, const char *json, int length) {
-    (void)json;
-    (void)length;
     char confirmation_id[49];
     char instid[256];
     int err;
@@ -31,7 +29,14 @@ int run_confirmation(Options *options, const char *json, int length) {
         strncpy(instid, options->instid, sizeof(instid) - 1);
         instid[sizeof(instid) - 1] = 0;
     }
-    err = ConfirmationID::Generate(instid, confirmation_id, (ConfidMode)options->activationMode, options->productid, options->overrideVersion != 0);
+    const ConfidMode mode = (ConfidMode)options->activationMode;
+    const char *family = ConfirmationID::activationName(mode);
+    umskt::confid::ConfidParams params;
+    if (family == nullptr || !activation_load(json, length, family, params)) {
+        outf("ERROR: Unable to load the activation constants \"%s\" from keys.json.\n", family ? family : "?");
+        return 2;
+    }
+    err = ConfirmationID::Generate(params, instid, confirmation_id, mode, options->productid, options->overrideVersion != 0);
     switch (err) {
     case ERR_TOO_SHORT:
         out_text("ERROR: Installation ID is too short.\n");
