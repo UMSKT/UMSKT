@@ -26,13 +26,113 @@
 
 namespace umskt {
 
+/**
+ * A free function for a C object of type T, as a compile-time value.
+ *
+ * The concept is true when Free can be called with a T pointer.
+ */
+template <class T, auto Free>
+concept FreeFunctionFor = requires(T *p) { Free(p); };
+
+/**
+ * Ownership of one C object of type T, freed with Free (a mixin base).
+ *
+ * The class gives move, release, reset and destruction once for every class
+ * that wraps a C crypto object. It cannot be copied: a derived class that
+ * can copy its value (BigNum) adds its own copy operations.
+ *
+ * @tparam T The C type, for example BIGNUM.
+ * @tparam Free The function that frees a T, for example BN_free.
+ */
+template <class T, auto Free>
+    requires FreeFunctionFor<T, Free>
+class OwnedHandle {
+public:
+    /**
+     * Find if the object is present.
+     *
+     * @return true if this owns an object.
+     */
+    bool ok() const { return h_ != nullptr; }
+
+protected:
+    /** Own nothing. */
+    OwnedHandle() = default;
+
+    /**
+     * Take the ownership of an object.
+     *
+     * @param p The object, or NULL.
+     */
+    explicit OwnedHandle(T *p) : h_(p) {}
+
+    /** Free the object. */
+    ~OwnedHandle() { reset(); }
+
+    OwnedHandle(const OwnedHandle &) = delete;
+    OwnedHandle &operator=(const OwnedHandle &) = delete;
+
+    /**
+     * Take the object of another handle. The other handle becomes empty.
+     *
+     * @param other The handle to move from.
+     */
+    OwnedHandle(OwnedHandle &&other) noexcept : h_(other.release()) {}
+
+    /**
+     * Free the own object and take the object of another handle.
+     *
+     * @param other The handle to move from.
+     * @return This handle.
+     */
+    OwnedHandle &operator=(OwnedHandle &&other) noexcept {
+        if (this != &other) {
+            reset(other.release());
+        }
+        return *this;
+    }
+
+    /**
+     * Free the own object and own a new one.
+     *
+     * @param p The new object, or NULL.
+     */
+    void reset(T *p = nullptr) {
+        if (h_) {
+            Free(h_);
+        }
+        h_ = p;
+    }
+
+    /**
+     * Give up the ownership without freeing.
+     *
+     * @return The object, or NULL. The caller must free it.
+     */
+    T *release() {
+        T *p = h_;
+        h_ = nullptr;
+        return p;
+    }
+
+    /**
+     * Get the object.
+     *
+     * @return The object, or NULL.
+     */
+    T *handle() const { return h_; }
+
+private:
+    T *h_ = nullptr;
+};
+
 class EllipticCurve;
 class EcPoint;
 
 /**
  * An integer of any size, not negative in normal use.
  */
-class BigNum {
+class BigNum : public OwnedHandle<BIGNUM, BN_free> {
 public:
     /** One word of a BigNum: 32 bits. */
     typedef BN_ULONG Word;
@@ -62,12 +162,12 @@ public:
      *
      * @param other BigNum to move.
      */
-    BigNum(BigNum &&other) noexcept;
+    BigNum(BigNum &&other) noexcept = default;
 
     /**
      * Free the value.
      */
-    ~BigNum();
+    ~BigNum() = default;
 
     /**
      * Copy the value of a BigNum into this BigNum.
@@ -84,7 +184,7 @@ public:
      * @param other BigNum to move.
      * @return This BigNum.
      */
-    BigNum &operator=(BigNum &&other) noexcept;
+    BigNum &operator=(BigNum &&other) noexcept = default;
 
     /**
      * Read a decimal number.
@@ -131,12 +231,6 @@ public:
      */
     static BigNum random(int bits);
 
-    /**
-     * Tell if this BigNum holds a value.
-     *
-     * @return true if the value is valid.
-     */
-    bool ok() const;
 
     /**
      * Tell if the value is 0.
@@ -344,27 +438,23 @@ private:
      * @param raw C object, or NULL for an empty BigNum.
      */
     explicit BigNum(BIGNUM *raw);
-
-    BIGNUM *bn_;
 };
 
 /**
  * An elliptic curve y^2 = x^3 + ax + b over GF(p).
  */
-class EllipticCurve {
+class EllipticCurve : public OwnedHandle<EC_GROUP, EC_GROUP_free> {
 public:
     /**
      * Make an empty curve. Call init() before use.
      */
     EllipticCurve();
 
-    /**
-     * Free the curve.
-     */
-    ~EllipticCurve();
+    /** Move a curve. The other curve becomes empty. */
+    EllipticCurve(EllipticCurve &&) noexcept = default;
 
-    EllipticCurve(const EllipticCurve &) = delete;
-    EllipticCurve &operator=(const EllipticCurve &) = delete;
+    /** Move a curve into this curve. The other curve becomes empty. */
+    EllipticCurve &operator=(EllipticCurve &&) noexcept = default;
 
     /**
      * Set the curve parameters.
@@ -376,12 +466,6 @@ public:
      */
     bool init(const BigNum &p, const BigNum &a, const BigNum &b);
 
-    /**
-     * Tell if the curve is set.
-     *
-     * @return true if init() was successful.
-     */
-    bool ok() const;
 
     /**
      * Get the C object.
@@ -389,16 +473,13 @@ public:
      * @return The C object. This curve keeps the ownership.
      */
     const EC_GROUP *get() const;
-
-private:
-    EC_GROUP *group_;
 };
 
 /**
  * A point on an EllipticCurve. The curve must stay valid while the point
  * is in use.
  */
-class EcPoint {
+class EcPoint : public OwnedHandle<EC_POINT, EC_POINT_free> {
 public:
     /**
      * Make an empty point. Call init() before use.
@@ -412,13 +493,11 @@ public:
      */
     explicit EcPoint(const EllipticCurve &curve);
 
-    /**
-     * Free the point.
-     */
-    ~EcPoint();
+    /** Move a point. The other point becomes empty. */
+    EcPoint(EcPoint &&) noexcept = default;
 
-    EcPoint(const EcPoint &) = delete;
-    EcPoint &operator=(const EcPoint &) = delete;
+    /** Move a point into this point. The other point becomes empty. */
+    EcPoint &operator=(EcPoint &&) noexcept = default;
 
     /**
      * Set the curve of the point. The point becomes the point at infinity.
@@ -428,12 +507,6 @@ public:
      */
     bool init(const EllipticCurve &curve);
 
-    /**
-     * Tell if the point is set.
-     *
-     * @return true if the point has a curve.
-     */
-    bool ok() const;
 
     /**
      * Set the affine coordinates.
@@ -486,8 +559,7 @@ public:
     const EC_POINT *get() const;
 
 private:
-    const EC_GROUP *group_;
-    EC_POINT *point_;
+    const EC_GROUP *group_ = nullptr;
 };
 
 /**

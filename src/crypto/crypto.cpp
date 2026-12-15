@@ -18,43 +18,26 @@ namespace umskt {
 /**
  * Make a BigNum with the value 0.
  */
-BigNum::BigNum() : bn_(BN_new()) {}
+BigNum::BigNum() : OwnedHandle(BN_new()) {}
 
 /**
  * Make a BigNum with the value of one word.
  */
-BigNum::BigNum(Word value) : bn_(BN_new()) {
-    if (bn_ && !BN_set_word(bn_, value)) {
-        BN_free(bn_);
-        bn_ = NULL;
+BigNum::BigNum(Word value) : OwnedHandle(BN_new()) {
+    if (handle() && !BN_set_word(handle(), value)) {
+        reset();
     }
 }
 
 /**
  * Take the ownership of a C object.
  */
-BigNum::BigNum(BIGNUM *raw) : bn_(raw) {}
+BigNum::BigNum(BIGNUM *raw) : OwnedHandle(raw) {}
 
 /**
  * Make a copy of a BigNum.
  */
-BigNum::BigNum(const BigNum &other) : bn_(other.bn_ ? BN_dup(other.bn_) : NULL) {}
-
-/**
- * Move the value of a BigNum into a new BigNum.
- */
-BigNum::BigNum(BigNum &&other) noexcept : bn_(other.bn_) {
-    other.bn_ = NULL;
-}
-
-/**
- * Free the value.
- */
-BigNum::~BigNum() {
-    if (bn_) {
-        BN_free(bn_);
-    }
-}
+BigNum::BigNum(const BigNum &other) : OwnedHandle(other.handle() ? BN_dup(other.handle()) : NULL) {}
 
 /**
  * Copy the value of a BigNum into this BigNum.
@@ -63,33 +46,15 @@ BigNum &BigNum::operator=(const BigNum &other) {
     if (this == &other) {
         return *this;
     }
-    if (!other.bn_) {
-        if (bn_) {
-            BN_free(bn_);
-        }
-        bn_ = NULL;
+    if (!other.handle()) {
+        reset();
         return *this;
     }
-    if (!bn_) {
-        bn_ = BN_new();
+    if (!handle()) {
+        reset(BN_new());
     }
-    if (bn_ && !BN_copy(bn_, other.bn_)) {
-        BN_free(bn_);
-        bn_ = NULL;
-    }
-    return *this;
-}
-
-/**
- * Move the value of a BigNum into this BigNum.
- */
-BigNum &BigNum::operator=(BigNum &&other) noexcept {
-    if (this != &other) {
-        if (bn_) {
-            BN_free(bn_);
-        }
-        bn_ = other.bn_;
-        other.bn_ = NULL;
+    if (handle() && !BN_copy(handle(), other.handle())) {
+        reset();
     }
     return *this;
 }
@@ -136,69 +101,62 @@ BigNum BigNum::fromUint64(uint64_t value) {
  */
 BigNum BigNum::random(int bits) {
     BigNum r;
-    if (r.bn_ && !BN_rand(r.bn_, bits, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY)) {
+    if (r.handle() && !BN_rand(r.handle(), bits, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY)) {
         return BigNum((BIGNUM *)NULL);
     }
     return r;
 }
 
 /**
- * Tell if this BigNum holds a value.
- */
-bool BigNum::ok() const {
-    return bn_ != NULL;
-}
-
-/**
  * Tell if the value is 0.
  */
 bool BigNum::isZero() const {
-    return bn_ && BN_is_zero(bn_);
+    return handle() && BN_is_zero(handle());
 }
 
 /**
  * Tell if the value is odd.
  */
 bool BigNum::isOdd() const {
-    return bn_ && BN_is_odd(bn_);
+    return handle() && BN_is_odd(handle());
 }
 
 /**
  * Get the number of significant bits.
  */
 int BigNum::numBits() const {
-    return bn_ ? BN_num_bits(bn_) : 0;
+    return handle() ? BN_num_bits(handle()) : 0;
 }
 
 /**
  * Get the number of significant bytes.
  */
 int BigNum::numBytes() const {
-    return bn_ ? BN_num_bytes(bn_) : 0;
+    return handle() ? BN_num_bytes(handle()) : 0;
 }
 
 /**
  * Compare the magnitude with an other BigNum.
  */
 int BigNum::compare(const BigNum &other) const {
-    if (!bn_ || !other.bn_) {
-        return (bn_ ? 1 : 0) - (other.bn_ ? 1 : 0);
+    if (!handle() || !other.handle()) {
+        return (handle() ? 1 : 0) - (other.handle() ? 1 : 0);
     }
-    return BN_ucmp(bn_, other.bn_);
+    return BN_ucmp(handle(), other.handle());
 }
 
 /**
  * Write the value with the least significant byte first, padded with 0.
  */
 bool BigNum::toBytesLE(uint8_t *out, int length) const {
-    return bn_ && out && BN_bn2lebinpad(bn_, out, length) == length;
+    return handle() && out && BN_bn2lebinpad(handle(), out, length) == length;
 }
 
 /**
  * Write the value with the most significant byte first.
  */
 int BigNum::toBytesBE(uint8_t *out) const {
-    return bn_ ? BN_bn2bin(bn_, out) : 0;
+    return handle() ? BN_bn2bin(handle(), out) : 0;
 }
 
 /**
@@ -207,10 +165,10 @@ int BigNum::toBytesBE(uint8_t *out) const {
 bool BigNum::toDecimal(char *out, size_t size) const {
     char *text;
     size_t length;
-    if (!bn_ || !out || size == 0) {
+    if (!handle() || !out || size == 0) {
         return false;
     }
-    text = BN_bn2dec(bn_);
+    text = BN_bn2dec(handle());
     if (!text) {
         return false;
     }
@@ -240,119 +198,119 @@ uint64_t BigNum::low64() const {
  * Add a word to the value.
  */
 bool BigNum::addWord(Word w) {
-    return bn_ && BN_add_word(bn_, w);
+    return handle() && BN_add_word(handle(), w);
 }
 
 /**
  * Multiply the value by a word.
  */
 bool BigNum::mulWord(Word w) {
-    return bn_ && BN_mul_word(bn_, w);
+    return handle() && BN_mul_word(handle(), w);
 }
 
 /**
  * Divide the value by a word and return the remainder.
  */
 BigNum::Word BigNum::divWord(Word w) {
-    return bn_ ? BN_div_word(bn_, w) : 0;
+    return handle() ? BN_div_word(handle(), w) : 0;
 }
 
 /**
  * Keep only the low bits of the value.
  */
 bool BigNum::maskBits(int bits) {
-    if (!bn_) {
+    if (!handle()) {
         return false;
     }
     /* BN_mask_bits fails when the value is already smaller: that is no error here. */
-    if (BN_num_bits(bn_) <= bits) {
+    if (BN_num_bits(handle()) <= bits) {
         return true;
     }
-    return BN_mask_bits(bn_, bits) != 0;
+    return BN_mask_bits(handle(), bits) != 0;
 }
 
 /**
  * Shift the value to the left.
  */
 bool BigNum::shiftLeft(int bits) {
-    return bn_ && BN_lshift(bn_, bn_, bits);
+    return handle() && BN_lshift(handle(), handle(), bits);
 }
 
 /**
  * Shift the value 1 bit to the right.
  */
 bool BigNum::shiftRight1() {
-    return bn_ && BN_rshift1(bn_, bn_);
+    return handle() && BN_rshift1(handle(), handle());
 }
 
 /**
  * Add a BigNum to the value.
  */
 bool BigNum::add(const BigNum &b) {
-    return bn_ && b.bn_ && BN_add(bn_, bn_, b.bn_);
+    return handle() && b.handle() && BN_add(handle(), handle(), b.handle());
 }
 
 /**
  * Subtract a BigNum from the value.
  */
 bool BigNum::sub(const BigNum &b) {
-    return bn_ && b.bn_ && BN_sub(bn_, bn_, b.bn_);
+    return handle() && b.handle() && BN_sub(handle(), handle(), b.handle());
 }
 
 /**
  * Set the value to (value + b) mod m.
  */
 bool BigNum::modAdd(const BigNum &b, const BigNum &m) {
-    return bn_ && b.bn_ && m.bn_ && BN_mod_add(bn_, bn_, b.bn_, m.bn_, NULL);
+    return handle() && b.handle() && m.handle() && BN_mod_add(handle(), handle(), b.handle(), m.handle(), NULL);
 }
 
 /**
  * Set the value to (value - b) mod m.
  */
 bool BigNum::modSub(const BigNum &b, const BigNum &m) {
-    return bn_ && b.bn_ && m.bn_ && BN_mod_sub(bn_, bn_, b.bn_, m.bn_, NULL);
+    return handle() && b.handle() && m.handle() && BN_mod_sub(handle(), handle(), b.handle(), m.handle(), NULL);
 }
 
 /**
  * Set the value to (value * b) mod m.
  */
 bool BigNum::modMul(const BigNum &b, const BigNum &m) {
-    return bn_ && b.bn_ && m.bn_ && BN_mod_mul(bn_, bn_, b.bn_, m.bn_, NULL);
+    return handle() && b.handle() && m.handle() && BN_mod_mul(handle(), handle(), b.handle(), m.handle(), NULL);
 }
 
 /**
  * Set the value to value^2 mod m.
  */
 bool BigNum::modSqr(const BigNum &m) {
-    return bn_ && m.bn_ && BN_mod_sqr(bn_, bn_, m.bn_, NULL);
+    return handle() && m.handle() && BN_mod_sqr(handle(), handle(), m.handle(), NULL);
 }
 
 /**
  * Set the value to its square root mod p.
  */
 bool BigNum::modSqrt(const BigNum &p) {
-    return bn_ && p.bn_ && BN_mod_sqrt(bn_, bn_, p.bn_, NULL) != NULL;
+    return handle() && p.handle() && BN_mod_sqrt(handle(), handle(), p.handle(), NULL) != NULL;
 }
 
 /**
  * Set the value to its inverse mod m.
  */
 bool BigNum::modInverse(const BigNum &m) {
-    return bn_ && m.bn_ && BN_mod_inverse(bn_, bn_, m.bn_);
+    return handle() && m.handle() && BN_mod_inverse(handle(), handle(), m.handle());
 }
 
 /**
  * Get the C object.
  */
 BIGNUM *BigNum::get() {
-    return bn_;
+    return handle();
 }
 
 /**
  * Get the C object.
  */
 const BIGNUM *BigNum::get() const {
-    return bn_;
+    return handle();
 }
 
 /* --------------------------------------------------------- EllipticCurve */
@@ -360,44 +318,25 @@ const BIGNUM *BigNum::get() const {
 /**
  * Make an empty curve.
  */
-EllipticCurve::EllipticCurve() : group_(NULL) {}
-
-/**
- * Free the curve.
- */
-EllipticCurve::~EllipticCurve() {
-    if (group_) {
-        EC_GROUP_free(group_);
-    }
-}
+EllipticCurve::EllipticCurve() = default;
 
 /**
  * Set the curve parameters.
  */
 bool EllipticCurve::init(const BigNum &p, const BigNum &a, const BigNum &b) {
-    if (group_) {
-        EC_GROUP_free(group_);
-        group_ = NULL;
-    }
+    reset();
     if (!p.ok() || !a.ok() || !b.ok()) {
         return false;
     }
-    group_ = EC_GROUP_new_curve_GFp(p.get(), a.get(), b.get(), NULL);
-    return group_ != NULL;
-}
-
-/**
- * Tell if the curve is set.
- */
-bool EllipticCurve::ok() const {
-    return group_ != NULL;
+    reset(EC_GROUP_new_curve_GFp(p.get(), a.get(), b.get(), NULL));
+    return ok();
 }
 
 /**
  * Get the C object.
  */
 const EC_GROUP *EllipticCurve::get() const {
-    return group_;
+    return handle();
 }
 
 /* --------------------------------------------------------------- EcPoint */
@@ -405,91 +344,72 @@ const EC_GROUP *EllipticCurve::get() const {
 /**
  * Make an empty point.
  */
-EcPoint::EcPoint() : group_(NULL), point_(NULL) {}
+EcPoint::EcPoint() = default;
 
 /**
  * Make the point at infinity of a curve.
  */
-EcPoint::EcPoint(const EllipticCurve &curve) : group_(NULL), point_(NULL) {
+EcPoint::EcPoint(const EllipticCurve &curve) {
     init(curve);
-}
-
-/**
- * Free the point.
- */
-EcPoint::~EcPoint() {
-    if (point_) {
-        EC_POINT_free(point_);
-    }
 }
 
 /**
  * Set the curve of the point.
  */
 bool EcPoint::init(const EllipticCurve &curve) {
-    if (point_) {
-        EC_POINT_free(point_);
-        point_ = NULL;
-    }
+    reset();
     group_ = curve.get();
     if (!group_) {
         return false;
     }
-    point_ = EC_POINT_new(group_);
-    return point_ != NULL;
-}
-
-/**
- * Tell if the point is set.
- */
-bool EcPoint::ok() const {
-    return point_ != NULL;
+    reset(EC_POINT_new(group_));
+    return ok();
 }
 
 /**
  * Set the affine coordinates.
  */
 bool EcPoint::setAffine(const BigNum &x, const BigNum &y) {
-    return point_ && x.ok() && y.ok() &&
-           EC_POINT_set_affine_coordinates(group_, point_, x.get(), y.get(), NULL);
+    return handle() && x.ok() && y.ok() &&
+           EC_POINT_set_affine_coordinates(group_, handle(), x.get(), y.get(), NULL);
 }
 
 /**
  * Get the affine coordinates.
  */
 bool EcPoint::getAffine(BigNum &x, BigNum &y) const {
-    return point_ && x.ok() && y.ok() &&
-           EC_POINT_get_affine_coordinates(group_, point_, x.get(), y.get(), NULL);
+    return handle() && x.ok() && y.ok() &&
+           EC_POINT_get_affine_coordinates(group_, handle(), x.get(), y.get(), NULL);
 }
 
 /**
  * Tell if the point is on its curve.
  */
 bool EcPoint::isOnCurve() const {
-    return point_ && EC_POINT_is_on_curve(group_, point_, NULL) == 1;
+    return handle() && EC_POINT_is_on_curve(group_, handle(), NULL) == 1;
 }
 
 /**
  * Set this point to a + b.
  */
 bool EcPoint::add(const EcPoint &a, const EcPoint &b) {
-    return point_ && a.point_ && b.point_ &&
-           EC_POINT_add(group_, point_, a.point_, b.point_, NULL);
+    return handle() && a.handle() && b.handle() &&
+           EC_POINT_add(group_, handle(), a.handle(), b.handle(), NULL);
 }
 
 /**
  * Set this point to m * q.
  */
 bool EcPoint::multiply(const EcPoint &q, const BigNum &m) {
-    return point_ && q.point_ && m.ok() &&
-           EC_POINT_mul(group_, point_, NULL, q.point_, m.get(), NULL);
+    return handle() && q.handle() && m.ok() &&
+           EC_POINT_mul(group_, handle(), NULL, q.handle(), m.get(), NULL);
 }
 
 /**
  * Get the C object.
  */
 const EC_POINT *EcPoint::get() const {
-    return point_;
+    return handle();
 }
 
 /* ------------------------------------------------------------ Sha1, Random */

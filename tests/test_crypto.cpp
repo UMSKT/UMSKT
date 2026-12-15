@@ -149,6 +149,42 @@ TEST(Crypto, EcPoint) {
 }
 
 /**
+ * The OwnedHandle mixin: a move gives the C object to the new owner and
+ * empties the old one. A self-move keeps the object.
+ */
+TEST(Crypto, OwnedHandleMove) {
+    BigNum a(7u);
+    BigNum &alias = a;
+    a = static_cast<BigNum &&>(alias);
+    EXPECT_TRUE(a.ok() && a.compare(BigNum(7u)) == 0);
+
+    BigNum empty = BigNum::fromDecimal("not a number");
+    EXPECT_FALSE(empty.ok());
+    a = empty;
+    EXPECT_FALSE(a.ok());
+
+    EllipticCurve curve;
+    EXPECT_FALSE(curve.ok());
+    EXPECT_TRUE(curve.init(BigNum::fromDecimal(kBink2E.p), BigNum::fromDecimal(kBink2E.a),
+                         BigNum::fromDecimal(kBink2E.b)));
+    EllipticCurve moved(static_cast<EllipticCurve &&>(curve));
+    EXPECT_FALSE(curve.ok());
+    EXPECT_TRUE(moved.ok());
+
+    EcPoint g(moved);
+    EXPECT_TRUE(g.setAffine(BigNum::fromDecimal(kBink2E.gx), BigNum::fromDecimal(kBink2E.gy)));
+    EcPoint h;
+    EXPECT_FALSE(h.ok());
+    h = static_cast<EcPoint &&>(g);
+    EXPECT_FALSE(g.ok());
+    EXPECT_TRUE(h.ok() && h.isOnCurve());
+
+    EcPoint &self = h;
+    h = static_cast<EcPoint &&>(self);
+    EXPECT_TRUE(h.ok() && h.isOnCurve());
+}
+
+/**
  * The SHA-1 digest of "abc" (FIPS 180-1).
  */
 TEST(Crypto, Sha1) {

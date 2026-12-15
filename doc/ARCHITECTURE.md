@@ -63,7 +63,8 @@ libumskt uses the classes of `src/crypto/crypto.h` in namespace `umskt`. They wr
 
 Rules for the classes:
 
-* Each object owns its C object and frees it in its destructor. `BigNum` can be copied and moved. `EllipticCurve` and `EcPoint` cannot be copied.
+* Each object owns its C object through the `OwnedHandle<T, Free>` mixin base. The mixin frees the object one time, and gives `ok()`, move, `reset()` and `release()`. A C++20 concept (`FreeFunctionFor`) makes sure that `Free` accepts a `T *`.
+* `BigNum` can be copied and moved. `EllipticCurve` and `EcPoint` can be moved but not copied.
 * An operation that fails returns `false`, or an empty object for which `ok()` is `false`. The classes do not use exceptions.
 * The classes do not use the C++ standard library, so the freestanding Windows and MS-DOS builds can use them.
 * An `EcPoint` keeps a pointer to its curve. Keep the curve valid while the point is in use.
