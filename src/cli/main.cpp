@@ -1,0 +1,97 @@
+/* This file is a part of the UMSKT Project.
+ *
+ * Copyleft (C) 2019-2026 UMSKT Contributors (et.al.)
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * Entry point.
+ */
+
+#include "cli.h"
+
+/**
+ * Entry point of the UMSKT CLI. Parse the arguments, load keys.json and run the selected operation.
+ *
+ * @param argc Number of arguments.
+ * @param argv Arguments.
+ * @return Exit code: 0 on success, 1 on a usage or input error, 2 if keys.json cannot be used.
+ */
+int main(int argc, char *argv[]) {
+    Options options;
+    char *json = NULL;
+    int length = 0;
+    int status;
+    int bink_id = 0;
+    if (!parse_command_line(argc, argv, &options)) {
+        out_text("error parsing command line options\n");
+        show_help(argv);
+        return options.error ? 1 : 0;
+    }
+    if (options.help) {
+        show_help(argv);
+        return 1;
+    }
+    if (options.verbose) {
+        if (options.keysFilename[0] == 0) {
+            out_text("Loading internal keys file\n");
+        } else {
+            outf("Loading keys file %s\n", options.keysFilename);
+        }
+    }
+    if (options.keysFilename[0] == 0) {
+        json = read_embedded(&length);
+    } else {
+        json = read_all(options.keysFilename, &length);
+        if (!json) {
+            outf("ERROR: File %s does not exist\n", options.keysFilename);
+            return 2;
+        }
+    }
+    if (!json) {
+        outf("ERROR: Unable to parse keys from %s\n", options.keysFilename);
+        return 2;
+    }
+    if (options.verbose) {
+        if (options.keysFilename[0] == 0) {
+            out_text("Loaded internal keys file successfully\n");
+        } else {
+            outf("Loaded keys from %s successfully\n", options.keysFilename);
+        }
+    }
+    if (options.list) {
+        status = list_products(json, length);
+        free(json);
+        return status;
+    }
+    parse_hex(options.binkid, &bink_id);
+    if (bink_id >= 0xFE) {
+        out_text("ERROR: Terminal Services BINKs (FE and FF) are unsupported at this time\n");
+        free(json);
+        return 1;
+    }
+    if (bink_id >= 0x40 && options.applicationMode != MODE_CONFIRMATION_ID) {
+        options.applicationMode = (options.applicationMode == MODE_BINK1998_VALIDATE) ? MODE_BINK2002_VALIDATE : MODE_BINK2002_GENERATE;
+    }
+    if (options.channelID > 999) {
+        out_text("ERROR: refusing to create a key with a Channel ID greater than 999\n");
+        free(json);
+        return 1;
+    }
+    if (options.serialMin > 999999 || options.serialMin < 0 || options.serialMax < 0 || options.serialMax > 999999) {
+        out_text("ERROR: refusing to create a key with a Serial not between 000000 and 999999\n");
+        free(json);
+        return 1;
+    }
+    if (options.serialMin > options.serialMax) {
+        out_text("ERROR: serial minimum cannot be greater than serial maximum\n");
+        free(json);
+        return 1;
+    }
+    if (options.applicationMode == MODE_CONFIRMATION_ID) {
+        status = run_confirmation(&options);
+        free(json);
+        return status;
+    }
+    status = run_keys(&options, json, length);
+    free(json);
+    return status;
+}

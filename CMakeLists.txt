@@ -67,6 +67,7 @@ OPTION(DJGPP "Build the MS-DOS executable with DJGPP" OFF)
 OPTION(MSVC_MSDOS_STUB "Specify a custom MS-DOS stub for a 32-bit MSVC compilation" OFF)
 OPTION(WINDOWS_ARM "Enable compilation for Windows on ARM (requires appropriate toolchain)" OFF)
 OPTION(UMSKT_BUILD_TESTS "Build the libumskt known-vector tests (hosted builds only)" OFF)
+OPTION(UMSKT_BUILD_LIBRARY "Build libumskt as a static library (hosted builds only)" OFF)
 
 SET(UMSKT_LINK_LIBS ${UMSKT_LINK_LIBS})
 SET(UMSKT_LINK_DIRS ${UMSKT_LINK_DIRS})
@@ -170,11 +171,19 @@ set(UMSKT_LIB_SOURCES
     src/libumskt/debugoutput.cpp
 )
 
+# CLI sources. The CLI uses libumskt through the umskt_core object library.
 set(UMSKT_SOURCES
-    src/cli.cpp
+    src/cli/main.cpp
+    src/cli/options.cpp
+    src/cli/help.cpp
+    src/cli/output.cpp
+    src/cli/progress.cpp
+    src/cli/util.cpp
+    src/cli/keysfile.cpp
+    src/cli/pidgen.cpp
+    src/cli/confirmationid.cpp
     src/windows/json.cpp
     ${UMSKT_KEYS_EMBED}
-    ${UMSKT_LIB_SOURCES}
 )
 
 if (UMSKT_FREESTANDING)
@@ -183,7 +192,13 @@ elseif (WIN32)
     list(APPEND UMSKT_SOURCES src/windows/umskt.rc)
 endif()
 
+# libumskt is compiled one time as an object library. The CLI, the optional
+# static library and the tests use the same objects. Every compile option and
+# definition below is applied to both UMSKT_COMPILE_TARGETS.
+add_library(umskt_core OBJECT ${UMSKT_LIB_SOURCES})
 add_executable(umskt ${UMSKT_SOURCES})
+target_link_libraries(umskt PRIVATE umskt_core)
+set(UMSKT_COMPILE_TARGETS umskt umskt_core)
 
 if (UMSKT_FREESTANDING)
     set(CMAKE_C_STANDARD_LIBRARIES "")
@@ -223,14 +238,16 @@ if (UMSKT_FREESTANDING)
         set(UMSKT_WIN_ARCH x64)
     endif()
 
-    target_compile_options(umskt PRIVATE ${UMSKT_FREE_FLAGS})
-    target_compile_definitions(umskt PRIVATE
-        UMSKT_FREESTANDING
-        WINVER=0x0400
-        _WIN32_WINNT=0x0400
-        NTDDI_VERSION=0x04000000
-        NDEBUG
-    )
+    foreach (UMSKT_TARGET ${UMSKT_COMPILE_TARGETS})
+        target_compile_options(${UMSKT_TARGET} PRIVATE ${UMSKT_FREE_FLAGS})
+        target_compile_definitions(${UMSKT_TARGET} PRIVATE
+            UMSKT_FREESTANDING
+            WINVER=0x0400
+            _WIN32_WINNT=0x0400
+            NTDDI_VERSION=0x04000000
+            NDEBUG
+        )
+    endforeach()
     if (UMSKT_WIN_X86)
         target_link_options(umskt PRIVATE
             -m32
@@ -292,7 +309,9 @@ if (UMSKT_FREESTANDING)
             -msse2
             -mfpmath=sse
         )
-        target_compile_definitions(umskt PRIVATE UMSKT_HAVE_SSE2_KERNELS)
+        foreach (UMSKT_TARGET ${UMSKT_COMPILE_TARGETS})
+            target_compile_definitions(${UMSKT_TARGET} PRIVATE UMSKT_HAVE_SSE2_KERNELS)
+        endforeach()
         target_link_libraries(umskt PRIVATE umskt_bn_kernels_sse2)
         message(STATUS "[UMSKT] SSE2 BN kernels enabled with runtime CPU/OS dispatch")
     endif()
@@ -322,7 +341,9 @@ if (UMSKT_FREESTANDING)
         list(APPEND UMSKT_AVX2_FLAGS -m64)
     endif()
     target_compile_options(umskt_bn_kernels_avx2 PRIVATE ${UMSKT_AVX2_FLAGS})
-    target_compile_definitions(umskt PRIVATE UMSKT_HAVE_AVX2_KERNELS)
+    foreach (UMSKT_TARGET ${UMSKT_COMPILE_TARGETS})
+        target_compile_definitions(${UMSKT_TARGET} PRIVATE UMSKT_HAVE_AVX2_KERNELS)
+    endforeach()
     target_link_libraries(umskt PRIVATE umskt_bn_kernels_avx2)
     message(STATUS "[UMSKT] AVX2 BN kernels enabled with runtime CPU/OS dispatch")
 
@@ -360,11 +381,25 @@ else()
 
     if (EMSCRIPTEN)
         set(CMAKE_EXECUTABLE_SUFFIX ".html")
-        set_target_properties(umskt PROPERTIES COMPILE_FLAGS "-Os")
+        set_target_properties(umskt umskt_core PROPERTIES COMPILE_FLAGS "-Os")
         set_target_properties(umskt PROPERTIES LINK_FLAGS "-Os -sWASM=1")
     endif()
 
     message(STATUS "[UMSKT] Hosted build using the bundled curve code")
+endif()
+
+# Optional static library for other programs. It holds the same objects as
+# the CLI. The freestanding, DJGPP and Emscripten builds do not support it.
+if (UMSKT_BUILD_LIBRARY)
+    if (UMSKT_FREESTANDING OR DJGPP OR EMSCRIPTEN)
+        message(WARNING "[UMSKT] UMSKT_BUILD_LIBRARY is ignored for this target")
+    else()
+        add_library(libumskt STATIC $<TARGET_OBJECTS:umskt_core>)
+        set_target_properties(libumskt PROPERTIES OUTPUT_NAME umskt)
+        if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+            install(TARGETS libumskt DESTINATION lib)
+        endif()
+    endif()
 endif()
 
 # Known-vector tests. They need a hosted C library, so they are not
