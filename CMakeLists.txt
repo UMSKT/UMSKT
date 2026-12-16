@@ -64,6 +64,7 @@ OPTION(MSVC_MSDOS_STUB "Specify a custom MS-DOS stub for a 32-bit MSVC compilati
 OPTION(WINDOWS_ARM "Enable compilation for Windows on ARM (requires appropriate toolchain)" OFF)
 OPTION(UMSKT_BUILD_TESTS "Build the GoogleTest unit tests (targets with a C++ standard library only)" OFF)
 OPTION(UMSKT_BUILD_BENCH "Build umskt_bench, the synthetic workloads of doc/BENCHMARKS.md (hosted targets only, not for CI)" OFF)
+OPTION(UMSKT_DOS16_PROFILE "Link the sampling profiler of tools/dosprof into the 16-bit MS-DOS program (not for releases)" OFF)
 OPTION(UMSKT_BUILD_LIBRARY "Build libumskt with its C interface: static, or shared if BUILD_SHARED_LIBS is ON (hosted builds only)" OFF)
 
 SET(UMSKT_LINK_LIBS ${UMSKT_LINK_LIBS})
@@ -245,6 +246,15 @@ set_target_properties(umskt_core PROPERTIES
 add_library(umskt_cli_core OBJECT ${UMSKT_CLI_SOURCES})
 target_link_libraries(umskt_cli_core PUBLIC umskt_core)
 add_executable(umskt ${UMSKT_SOURCES})
+if (UMSKT_DOS16_PROFILE)
+    if (UMSKT_CLANG_RETRO_DOS16)
+        # The profiler writes PROF.BIN; tools/dosprof/dosprof.py reads it with the map.
+        target_sources(umskt PRIVATE tools/dosprof/dosprof.cpp)
+        set_property(TARGET umskt APPEND_STRING PROPERTY LINK_FLAGS " -Wl,option,map=${CMAKE_BINARY_DIR}/umskt.map")
+    else()
+        message(WARNING "[UMSKT] UMSKT_DOS16_PROFILE is only for the 16-bit MS-DOS target")
+    endif()
+endif()
 target_link_libraries(umskt PRIVATE umskt_cli_core umskt_core)
 if (UMSKT_STATIC_EXE)
     # -static links the C library, the C++ runtime and the compiler runtime

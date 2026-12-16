@@ -23,6 +23,8 @@ The benchmarks are not part of CI. Run them by hand before and after you change 
 
 To measure the 32-bit code of the Windows x86 and MS-DOS targets on a 64-bit computer, add `-DCMAKE_CXX_FLAGS=-DUMSKT_NO_NATIVE_MUL128` to the configure command.
 
+`umskt_bench` does not run on the 16-bit MS-DOS target. For that target, use the sampling profiler in DOSBox. Refer to [tools/dosprof/README.md](../tools/dosprof/README.md).
+
 ## Workloads
 
 | Workload | What it measures |

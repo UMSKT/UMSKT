@@ -149,6 +149,7 @@ cmake --build build-dos16 --parallel
 
 * The build uses the large memory model. In this model an object must be smaller than 64 KiB. The MS-DOS builds pack the long numbers of the embedded `keys.json` (`UMSKT_PACK_EMBEDDED_KEYS`, about 55 KB instead of 84 KB), so it fits. A keys file that `-f` loads must also be smaller than 64 KiB. To load a larger file, set `-DUMSKT_DOS16_MODEL=huge`. The huge program is about 15% slower and larger.
 * The program is slow on old processors. A BINK1998 key takes about 700 million instructions, a validation or a confirmation ID about 100 million.
+* To find the slow functions, build with `-DUMSKT_DOS16_PROFILE=ON`. Refer to [tools/dosprof/README.md](../tools/dosprof/README.md).
 * The GoogleTest tests do not run on this target. The DOS workflow (`.github/workflows/dos.yml`) builds the program and runs the same DOSBox check as for the 32-bit program. Releases have it as `UMSKT-DOS-8086.zip`.
 
 ## Docker
