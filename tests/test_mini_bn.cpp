@@ -362,7 +362,8 @@ TEST(MiniBN, ModularFastPathsAgree) {
 #if defined(__SIZEOF_INT128__)
 /**
  * mul128 and div128 of wide_mul.h must agree with the 128-bit integers of
- * the compiler. On ARM64 this tests the portable division (divlu).
+ * the compiler. On ARM64 this tests the portable division (divlu). The
+ * test uses only 128-bit multiplication, so it links with the MSVC runtime.
  */
 TEST(WideMul, AgreesWithInt128) {
     u32 state = 0x3C6EF372u;
@@ -379,9 +380,12 @@ TEST(WideMul, AgreesWithInt128) {
         u64 h = a % d;
         u64 rem;
         u64 q = umskt::div128(h, lo, d, &rem);
+        // Check q * d + rem == n and rem < d. These define the quotient and
+        // the remainder. The test does not divide u128 values: clang-cl
+        // calls __udivti3 for that, and the MSVC runtime does not have it.
         u128 n = ((u128)h << 64) | lo;
-        ASSERT_EQ(q, (u64)(n / d)) << "iteration " << iter;
-        ASSERT_EQ(rem, (u64)(n % d)) << "iteration " << iter;
+        ASSERT_LT(rem, d) << "iteration " << iter;
+        ASSERT_TRUE((u128)q * d + rem == n) << "iteration " << iter;
     }
 }
 #endif
