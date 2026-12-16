@@ -29,6 +29,16 @@ else()
     set(gtest_force_shared_crt OFF CACHE BOOL "" FORCE)
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
     set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+    # GoogleTest 1.17.0 builds with -WX under clang-cl. Clang 22 and later
+    # warn about the char8_t to char32_t conversion in gtest-printers.h
+    # (-Wcharacter-conversion), and the build stops. The conversion is
+    # intended, so turn the warning off for GoogleTest and for the tests,
+    # which include the same header.
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag(-Wcharacter-conversion UMSKT_HAVE_WCHARACTER_CONVERSION)
+    if (UMSKT_HAVE_WCHARACTER_CONVERSION)
+        add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wno-character-conversion>)
+    endif()
     FetchContent_MakeAvailable(googletest)
 endif()
 include(GoogleTest)

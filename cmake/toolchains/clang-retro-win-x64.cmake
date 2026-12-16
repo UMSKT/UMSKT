@@ -26,3 +26,6 @@ string(APPEND CMAKE_C_FLAGS_INIT " --sysroot=${CLANG_RETRO_ROOT}/sysroots/win-vi
 string(APPEND CMAKE_CXX_FLAGS_INIT " --sysroot=${CLANG_RETRO_ROOT}/sysroots/win-vista-x64 -stdlib=libc++ -Wno-unused-command-line-argument")
 string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " --sysroot=${CLANG_RETRO_ROOT}/sysroots/win-vista-x64")
 set(CMAKE_RC_COMPILER "${CLANG_RETRO_ROOT}/bin/llvm-windres${UMSKT_EXE_SUFFIX}")
+# llvm-windres does not read the configuration file. Give it the include
+# folder of the sysroot for winresrc.h (else it looks in /usr/i686-w64-mingw32).
+set(CMAKE_RC_FLAGS_INIT "-I ${CLANG_RETRO_ROOT}/sysroots/win-vista-x64/include")

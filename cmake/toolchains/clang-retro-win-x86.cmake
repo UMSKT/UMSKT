@@ -14,3 +14,6 @@ set(CMAKE_SYSTEM_PROCESSOR x86)
 set(UMSKT_CLANG_RETRO_CONFIG win95.cfg)
 include("${CMAKE_CURRENT_LIST_DIR}/clang-retro-common.cmake")
 set(CMAKE_RC_COMPILER "${CLANG_RETRO_ROOT}/bin/llvm-windres${UMSKT_EXE_SUFFIX}")
+# llvm-windres does not read the configuration file. Give it the include
+# folder of the sysroot for winresrc.h (else it looks in /usr/i686-w64-mingw32).
+set(CMAKE_RC_FLAGS_INIT "-I ${CLANG_RETRO_ROOT}/sysroots/win9x-msvcrt/include")

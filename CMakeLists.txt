@@ -38,7 +38,8 @@ if (WIN32 AND NOT MSVC)
     # Configure windres for resource compilation
     set(CMAKE_RC_COMPILER_INIT windres)
     enable_language(RC)
-    set(CMAKE_RC_FLAGS "--use-temp-file -c65001")
+    # Keep the flags of the toolchain file (the sysroot include folder).
+    set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} --use-temp-file -c65001")
     
     # Match resource architecture with target architecture
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)

@@ -91,10 +91,23 @@ jobs:
         ctest --test-dir build-shared --output-on-failure -R CAPI
         cmake --install build-shared
         # A C89 program links the installed library through pkg-config.
-        printf '%s\n' '#include <umskt/umskt.h>' '#include <stdio.h>' \
-          'int main(void) { char c[UMSKT_CONFID_BUFFER_SIZE];' \
-          '  int r = ConfirmationID_Generate("253286028742154311079061239762245184619981623171292574", c, 0, NULL, 0);' \
-          '  puts(c); return r != UMSKT_CONFID_SUCCESS || UMSKT_GetApiVersion() != UMSKT_API_VERSION; }' > consumer.c
+        # The "Windows XP" constants from the "Activation" section of keys.json.
+        cat > consumer.c << 'EOF'
+        #include <umskt/umskt.h>
+        #include <stdio.h>
+        int main(void) {
+            static const char *const x[6] = {"0", "9433814980383617", "19168316694801104",
+                                             "90078616228674308", "90078616228674308", "1"};
+            char c[UMSKT_CONFID_BUFFER_SIZE];
+            ConfirmationID_Params *params = ConfirmationID_Params_new(
+                "102011604035381881", x, "1315384396487572637498562978064321", "1791516372");
+            int r = ConfirmationID_Generate(params, "253286028742154311079061239762245184619981623171292574",
+                                            c, UMSKT_CONFID_MODE_WINDOWS, NULL, 0);
+            ConfirmationID_Params_free(params);
+            puts(c);
+            return r != UMSKT_CONFID_SUCCESS || UMSKT_GetApiVersion() != UMSKT_API_VERSION;
+        }
+        EOF
         export PKG_CONFIG_PATH="$PWD/stage/lib/pkgconfig"
         clang -std=c89 -pedantic -Werror consumer.c $(pkg-config --cflags --libs umskt) -o consumer
         LD_LIBRARY_PATH="$PWD/stage/lib" ./consumer
