@@ -3,6 +3,6 @@
 
 /* Generated from keys.json. The bytes are not NUL-terminated; use the size. */
 extern const char umskt_keys_json[];
-extern const int umskt_keys_json_size;
+extern const long umskt_keys_json_size;
 
 #endif

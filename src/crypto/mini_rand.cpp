@@ -20,23 +20,25 @@
 #define NTDDI_VERSION 0x04000000
 #endif
 #include <windows.h>
-#elif defined(__DJGPP__)
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/time.h>
-extern "C" long int random(void);
-extern "C" int srandom(int seed);
 #else
 #include <stdio.h>
 #include <time.h>
 #endif
 
-static uint32_t rng_state[4] = {0xA3C59AC3u, 0x6F372C1Du, 0x19E8B2A5u, 0xC0FFEE11u};
+static u32 rng_state[4] = {0xA3C59AC3u, 0x6F372C1Du, 0x19E8B2A5u, 0xC0FFEE11u};
 static int rng_ready = 0;
 
-static uint32_t rng_step(void) {
-    uint32_t t = rng_state[3];
-    uint32_t s = rng_state[0];
+/**
+ * Advance the fallback generator (xorshift128) by one step.
+ *
+ * This generator is not cryptographically secure. RAND_bytes uses it only
+ * to mix with, or to replace, the operating system source.
+ *
+ * @return The next 32-bit output.
+ */
+static u32 rng_step(void) {
+    u32 t = rng_state[3];
+    u32 s = rng_state[0];
     rng_state[3] = rng_state[2];
     rng_state[2] = rng_state[1];
     rng_state[1] = s;
@@ -46,13 +48,24 @@ static uint32_t rng_step(void) {
     return rng_state[0];
 }
 
-static void rng_mix(uint32_t extra) {
+/**
+ * Mix a 32-bit value into the state of the fallback generator.
+ *
+ * @param extra The value to mix, for example a time or counter value.
+ */
+static void rng_mix(u32 extra) {
     rng_state[0] ^= extra;
     rng_state[1] ^= extra * 0x9E3779B9u;
     rng_step();
     rng_step();
 }
 
+/**
+ * Fill a buffer with output from the fallback generator.
+ *
+ * @param buf Receives num bytes.
+ * @param num The number of bytes.
+ */
 static void rng_fill(unsigned char *buf, int num) {
     int filled = 0;
     int i;
@@ -70,6 +83,7 @@ typedef int (WINAPI *CryptAcquireContextA_fn)(uintptr_t *prov, const char *conta
 typedef int (WINAPI *CryptGenRandom_fn)(uintptr_t prov, unsigned long len, unsigned char *buf);
 typedef int (WINAPI *CryptReleaseContext_fn)(uintptr_t prov, unsigned long flags);
 
+/** Mix time, counter and process values into the fallback generator. */
 static void rng_stir(void) {
     LARGE_INTEGER counter;
     SYSTEMTIME time;
@@ -77,12 +91,22 @@ static void rng_stir(void) {
     QueryPerformanceCounter(&counter);
     GetSystemTime(&time);
     rng_mix(GetTickCount());
-    rng_mix((uint32_t)counter.LowPart);
-    rng_mix((uint32_t)counter.HighPart);
-    rng_mix(((uint32_t)time.wMilliseconds << 16) ^ ((uint32_t)time.wSecond << 8) ^ time.wMinute);
-    rng_mix(GetCurrentProcessId() ^ ((uint32_t)GetCurrentThreadId() << 16));
+    rng_mix((u32)counter.LowPart);
+    rng_mix((u32)counter.HighPart);
+    rng_mix(((u32)time.wMilliseconds << 16) ^ ((u32)time.wSecond << 8) ^ time.wMinute);
+    rng_mix(GetCurrentProcessId() ^ ((u32)GetCurrentThreadId() << 16));
 }
 
+/**
+ * Get random bytes from the Windows CryptoAPI (CryptGenRandom).
+ *
+ * The function loads advapi32.dll at run time, so the program also starts on
+ * systems without it.
+ *
+ * @param buf Receives num bytes.
+ * @param num The number of bytes.
+ * @return 1 on success, 0 if the CryptoAPI is not available or fails.
+ */
 static int rng_capi(unsigned char *buf, int num) {
     HMODULE advapi;
     CryptAcquireContextA_fn acquire;
@@ -131,31 +155,11 @@ int RAND_bytes(unsigned char *buf, int num) {
     rng_fill(buf, num);
     return 1;
 }
-#elif defined(__DJGPP__)
-int RAND_bytes(unsigned char *buf, int num) {
-    int i;
-    if (!buf || num < 0) {
-        return 0;
-    }
-    if (!rng_ready) {
-        struct timeval tv;
-        int seed;
-        gettimeofday(&tv, NULL);
-        seed = (int)(tv.tv_sec ^ tv.tv_usec);
-        srandom(seed);
-        srand(seed ^ 0x1234ABCD);
-        rng_mix((uint32_t)seed);
-        rng_ready = 1;
-    }
-    for (i = 0; i < num; i++) {
-        buf[i] = (unsigned char)((random() ^ rand()) & 0xFF);
-    }
-    return 1;
-}
 #else
+/** Mix time, counter and process values into the fallback generator. */
 static void rng_stir(void) {
-    rng_mix((uint32_t)time(NULL));
-    rng_mix((uint32_t)clock());
+    rng_mix((u32)time(NULL));
+    rng_mix((u32)clock());
 }
 
 int RAND_bytes(unsigned char *buf, int num) {

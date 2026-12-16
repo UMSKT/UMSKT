@@ -13,22 +13,12 @@
 
 ----
 
-| CI Build status |
-| ------------ |
-| [![Windows x86+64](https://github.com/UMSKT/UMSKT/actions/workflows/windows-x86-x64.yml/badge.svg)](../../actions/workflows/windows-x86-x64.yml) |
-| [![Windows ARM](https://github.com/UMSKT/UMSKT/actions/workflows/windows-arm.yml/badge.svg)](../../actions/workflows/windows-arm.yml) |
-| [![macOS](https://github.com/UMSKT/UMSKT/actions/workflows/macos.yml/badge.svg)](../../actions/workflows/macos.yml) |
-| [![Linux](https://github.com/UMSKT/UMSKT/actions/workflows/linux.yml/badge.svg)](../../actions/workflows/linux.yml) |
-| [![FreeBSD](https://github.com/UMSKT/UMSKT/actions/workflows/freebsd.yml/badge.svg)](../../actions/workflows/freebsd.yml) |
-| [![DOS DJGPP](https://github.com/UMSKT/UMSKT/actions/workflows/dos-djgpp.yml/badge.svg)](../../actions/workflows/dos-djgpp.yml) |
+### CI Build Status
+| Windows | Linux and macOS | FreeBSD and DOS | Releases |
+| :---: | :---: | :---: | :---: |
+| [![Windows x86+64](https://github.com/UMSKT/UMSKT/actions/workflows/windows-x86-x64.yml/badge.svg?branch=master)](https://github.com/UMSKT/UMSKT/actions/workflows/windows-x86-x64.yml?query=branch%3Amaster) | [![Linux](https://github.com/UMSKT/UMSKT/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/UMSKT/UMSKT/actions/workflows/linux.yml?query=branch%3Amaster) | [![FreeBSD](https://github.com/UMSKT/UMSKT/actions/workflows/freebsd.yml/badge.svg?branch=master)](https://github.com/UMSKT/UMSKT/actions/workflows/freebsd.yml?query=branch%3Amaster) | [![Nightly](https://github.com/UMSKT/UMSKT/actions/workflows/release.yml/badge.svg?event=schedule)](https://github.com/UMSKT/UMSKT/releases/tag/nightly) |
+| [![Windows ARM](https://github.com/UMSKT/UMSKT/actions/workflows/windows-arm.yml/badge.svg?branch=master)](https://github.com/UMSKT/UMSKT/actions/workflows/windows-arm.yml?query=branch%3Amaster) | [![macOS](https://github.com/UMSKT/UMSKT/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/UMSKT/UMSKT/actions/workflows/macos.yml?query=branch%3Amaster) | [![DOS 386 + 8086](https://github.com/UMSKT/UMSKT/actions/workflows/dos.yml/badge.svg?branch=master)](https://github.com/UMSKT/UMSKT/actions/workflows/dos.yml?query=branch%3Amaster) | [![Latest release](https://img.shields.io/github/v/release/UMSKT/UMSKT?include_prereleases&sort=semver&filter=v*)](https://github.com/UMSKT/UMSKT/releases/latest) |
 
-------
-
-### Plan of Action / ToDo List
-
-In light of the recent exponential interest in this project I've decided to put updates of this project here:
-
-[Please see ticket #8 for more information](https://github.com/UMSKT/UMSKT/issues/8)
 
 ------
 
@@ -49,23 +39,27 @@ In light of the recent exponential interest in this project I've decided to put 
 ------
 
 ### System Requirements
-#### MS-DOS
-* i386 processor or better
-* MS-DOS 6.22 or later
+#### MS-DOS/Windows (x86-16)
+* 8086 processor or better
 * Any DOS-based version of Windows
 * Windows NT 4.0 or later (via NTVDM)
-#### Windows (x86)
+
+#### Windows (x86-32)
 * Pentium processor or better (Pentium 4 recommended, Haswell or equivalent best)
-* Windows 98 First Edition or later
+* Windows 95 or Later
 * Windows NT 4.0 or later
-#### Windows (x64)
+
+#### Windows (x86-64)
 * Windows NT 5.2 (Windows XP x64, Windows Server 2003) or later
 * Haswell or equivalent recommended
+
 #### Windows (ARM64)
-* Winodws 11 21H2 or later
+* Windows 11 21H2 or later
+
 #### macOS
 * Apple Silicon or x86_64 processor
 * macOS 26 Tahoe or later
+
 #### Linux
 * modern ARM, x86, or x86_64 processor
 * Latest version of your Linux distro
@@ -75,12 +69,18 @@ In light of the recent exponential interest in this project I've decided to put 
 ### **Usage**
 #### 1. Download the latest version of UMSKT
 
-* *(GitHub account required)*
-    * Download the latest experimental version using the Actions tab ([Windows](../../actions/workflows/windows.yml?query=branch%3Amaster+is%3Asuccess), [Linux](../../actions/workflows/linux.yml?query=branch%3Amaster+is%3Asuccess), [macOS](../../actions/workflows/macos.yml?query=branch%3Amaster+is%3Asuccess), [FreeBSD](../../actions/workflows/freebsd.yml?query=branch%3Amaster+is%3Asuccess), [DOS DJGPP](../../actions/workflows/dos-djgpp.yml?query=branch%3Amaster+is%3Asuccess))
-
-
-* *(GitHub account \*not\* required)*
-    * Download the latest release for your operating system and architecture from [the releases page](../../releases)
+| Platform | Stable | Nightly |
+| --- | --- | --- |
+| Windows x64 | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-Windows-x64.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-Windows-x64.zip) |
+| Windows x86 (95 and later) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-Windows-x86.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-Windows-x86.zip) |
+| Windows ARM64 | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-WinNT-arm64.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-WinNT-arm64.zip) |
+| Linux x86_64 (static) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-Linux-x86_64-static.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-Linux-x86_64-static.zip) |
+| Linux x86 (static) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-Linux-x86-static.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-Linux-x86-static.zip) |
+| Linux aarch64 (static) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-Linux-aarch64-static.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-Linux-aarch64-static.zip) |
+| macOS (universal) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-macOS-universal.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-macOS-universal.zip) |
+| FreeBSD x86 | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-FreeBSD-x86.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-FreeBSD-x86.zip) |
+| MS-DOS (x86-32) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-DOS-x86.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-DOS-x86.zip) |
+| MS-DOS (x86-16) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-DOS-8086.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-DOS-8086.zip) |
 
 > [!IMPORTANT]
 > Before continuing, please ensure you have the `umskt` executable extracted and on UNIX-like systems, have execution permissions (`chmod +x umskt`).
@@ -126,9 +126,8 @@ The list of people who have helped to bring the XP generation to where it is now
 
 * `build-essential`
   * `cmake`
+  * `clang`
   * `make`
-  * `gcc`
-  * `g++`
 * `git`
 
 #### Build Steps:
@@ -137,6 +136,10 @@ The list of people who have helped to bring the XP generation to where it is now
 2. `cd UMSKT/build`
 3. `cmake ..`
 4. `make`
+
+The Windows x86/x64 and MS-DOS programs are built with [clang-retro](https://clang-retro.github.io/).
+
+Refer to [doc/BUILDING.md](doc/BUILDING.md) for all targets, [doc/TESTING.md](doc/TESTING.md) for the unit tests and [doc/RELEASING.md](doc/RELEASING.md) for versions and releases.
 
 
 -----

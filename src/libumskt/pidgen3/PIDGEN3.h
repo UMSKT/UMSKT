@@ -24,31 +24,78 @@
 #define UMSKT_PIDGEN3_H
 
 #include "../libumskt.h"
+#include "../../crypto/crypto.h"
 
 class PIDGEN3 {
 public:
+    /** The raw value of a product key: 2 quad-words, least significant first. */
+    typedef u64 RawKey[2];
+
+    template <class D>
+    class Scheme;
     class BINK1998;
     class BINK2002;
 
-    // util.cpp
-    static int BN_bn2lebin(const BIGNUM *a, unsigned char *to, int tolen); // Hello OpenSSL developers, please tell me, where is this function at?
-    static void endian(BYTE *data, int length);
-    static EC_GROUP* initializeEllipticCurve(
-            const char *pSel,
-            const char *aSel,
-            const char *bSel,
-            const char *generatorXSel,
-            const char *generatorYSel,
-            const char *publicKeyXSel,
-            const char *publicKeyYSel,
-            EC_POINT *&genPoint,
-            EC_POINT *&pubPoint
-    );
+    /**
+     * The elliptic curve, the generator G, the public key K, the order n of G
+     * and the private key k of one BINK.
+     */
+    class Curve {
+    public:
+        /**
+         * Load the curve parameters from decimal strings, and check that G
+         * and K are on the curve.
+         *
+         * @param p Prime of the field.
+         * @param a Curve coefficient a.
+         * @param b Curve coefficient b.
+         * @param gx Coordinate x of the generator G.
+         * @param gy Coordinate y of the generator G.
+         * @param kx Coordinate x of the public key K.
+         * @param ky Coordinate y of the public key K.
+         * @param n Order of G. NULL or empty if not known: the curve can then only validate keys.
+         * @param k Private key. NULL or empty if not known: the curve can then only validate keys.
+         * @return false if a value is not valid or a point is not on the curve.
+         */
+        bool load(const char *p, const char *a, const char *b,
+                  const char *gx, const char *gy,
+                  const char *kx, const char *ky,
+                  const char *n, const char *k);
+
+        /**
+         * Tell if the curve can generate keys.
+         *
+         * @return true if the order and the private key are loaded.
+         */
+        bool canGenerate() const;
+
+        umskt::EllipticCurve curve;
+        umskt::EcPoint generator;
+        umskt::EcPoint publicKey;
+        umskt::BigNum order;
+        umskt::BigNum privateKey;
+    };
 
     // key.cpp
     static constexpr char pKeyCharset[] = "BCDFGHJKMPQRTVWXY2346789";
-    static void unbase24(BYTE *byteSeq, const char *cdKey);
-    static void base24(char *cdKey, BYTE *byteSeq);
+    static void unbase24(u8 *byteSeq, const char *cdKey);
+    static void base24(char *cdKey, u8 *byteSeq);
+
+    /**
+     * Convert a Base24 product key to the raw key value.
+     *
+     * @param raw Receives the value: raw[0] is the low 64 bits, raw[1] the high 64 bits.
+     * @param cdKey Product key. Dashes are ignored.
+     */
+    static void unbase24(u64 (&raw)[2], const char *cdKey);
+
+    /**
+     * Convert a raw key value to a Base24 product key.
+     *
+     * @param cdKey Receives 25 key characters and a terminator.
+     * @param raw The value: raw[0] is the low 64 bits, raw[1] the high 64 bits.
+     */
+    static void base24(char *cdKey, const u64 (&raw)[2]);
 };
 
 #endif //UMSKT_PIDGEN3_H

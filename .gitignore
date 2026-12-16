@@ -2,7 +2,7 @@ build/*
 *.tar
 *.exe
 *.wasm
-umskt
+/umskt
 
 ### NotepadPP template
 # Notepad++ backups #

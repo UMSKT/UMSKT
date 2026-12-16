@@ -1,0 +1,174 @@
+# This file is a part of the UMSKT Project
+#
+# Copyleft (C) 2019-2026 UMSKT Contributors (et.al.)
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Releases. Refer to doc/RELEASING.md.
+#
+#  - A tag vX.Y.Z or vX.Y.Z-SUFFIX (for example v0.5.0 or v0.5.0-beta) makes
+#    a release with that tag. X.Y.Z must be the version in CMakeLists.txt. A
+#    tag with a suffix makes a pre-release.
+#  - Each day, the nightly run makes the "nightly" pre-release from the
+#    newest commit of the default branch, if that commit changed. The version
+#    is X.Y.Z-nightly.YYYYMMDD+COMMIT.
+#  - A manual run (workflow_dispatch) makes the nightly pre-release now.
+#
+# The release uses the build workflows (workflow_call). Each build workflow
+# runs its own tests, so a release has only programs that passed their tests.
+
+name: Release
+
+on:
+  push:
+    tags: [ "v*" ]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      suffix: ${{ steps.version.outputs.suffix }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      skip: ${{ steps.version.outputs.skip }}
+    steps:
+      - name: Checkout Source Tree
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Find the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(sed -n 's/^PROJECT(UMSKT VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          test -n "$base" || { echo "No version in CMakeLists.txt" >&2; exit 1; }
+          skip=false
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            tag="${GITHUB_REF_NAME}"
+            case "$tag" in
+              "v$base") suffix= ;;
+              "v$base"-*) suffix="${tag#v$base}" ;;
+              *) echo "Tag $tag does not agree with the version $base in CMakeLists.txt" >&2; exit 1 ;;
+            esac
+            prerelease=false
+            [ -n "$suffix" ] && prerelease=true
+          else
+            tag=nightly
+            commit=$(git rev-parse HEAD)
+            suffix="-nightly.$(date -u +%Y%m%d)+$(git rev-parse --short HEAD)"
+            prerelease=true
+            # A scheduled run does nothing if the nightly release has this commit.
+            if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
+              old=$(git rev-list -n 1 nightly 2>/dev/null || true)
+              [ "$old" = "$commit" ] && skip=true
+            fi
+          fi
+          {
+            echo "tag=$tag"
+            echo "suffix=$suffix"
+            echo "version=$base$suffix"
+            echo "prerelease=$prerelease"
+            echo "skip=$skip"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release $tag, version $base$suffix, pre-release $prerelease, skip $skip"
+
+  linux:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    uses: ./.github/workflows/linux.yml
+    with:
+      version_suffix: ${{ needs.prepare.outputs.suffix }}
+
+  macos:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    uses: ./.github/workflows/macos.yml
+    with:
+      version_suffix: ${{ needs.prepare.outputs.suffix }}
+
+  freebsd:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    uses: ./.github/workflows/freebsd.yml
+    with:
+      version_suffix: ${{ needs.prepare.outputs.suffix }}
+
+  windows:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    uses: ./.github/workflows/windows-x86-x64.yml
+    with:
+      version_suffix: ${{ needs.prepare.outputs.suffix }}
+
+  windows-arm:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    uses: ./.github/workflows/windows-arm.yml
+    with:
+      version_suffix: ${{ needs.prepare.outputs.suffix }}
+
+  dos:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    uses: ./.github/workflows/dos.yml
+    with:
+      version_suffix: ${{ needs.prepare.outputs.suffix }}
+
+  publish:
+    needs: [ prepare, linux, macos, freebsd, windows, windows-arm, dos ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Tree
+        uses: actions/checkout@v7
+
+      - name: Download the programs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: UMSKT-*
+          path: artifacts
+
+      # One zip file for each program, as in the earlier releases, and a
+      # SHA256SUMS file.
+      - name: Package the programs
+        run: |
+          mkdir -p dist
+          for dir in artifacts/UMSKT-*; do
+            name=$(basename "$dir")
+            (cd "$dir" && zip -9 -r -X "$GITHUB_WORKSPACE/dist/$name.zip" .)
+          done
+          (cd dist && sha256sum *.zip > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          if [ "$TAG" = nightly ]; then
+            # Move the nightly tag to this commit, and replace the release.
+            gh release delete nightly --cleanup-tag --yes || true
+            git tag -f nightly "$GITHUB_SHA"
+            git push -f origin refs/tags/nightly
+            printf 'Nightly build %s of commit %s.\n\nThis build is not a release. It can have errors.\n' \
+              "$VERSION" "$GITHUB_SHA" > notes.md
+            gh release create nightly dist/* --prerelease --title "Nightly $VERSION" \
+              --notes-file notes.md --target "$GITHUB_SHA"
+          else
+            flags=""
+            [ "$PRERELEASE" = true ] && flags="--prerelease"
+            gh release create "$TAG" dist/* $flags --title "UMSKT $VERSION" --generate-notes --verify-tag
+          fi

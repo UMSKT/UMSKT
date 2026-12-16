@@ -1,0 +1,144 @@
+# This file is a part of the UMSKT Project
+#
+# Copyleft (C) 2019-2023 UMSKT Contributors (et.al.)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+# @FileCreated by Neo on 06/19/2023
+# @Changed 2026-12-14: build with clang-retro (DOS/32A stub) instead of DJGPP
+# @Changed 2026-12-15: add the 16-bit real-mode build (8086 and later)
+# @Maintainer Neo
+
+name: DOS
+
+on:
+  push:
+    branches: [ "*" ]
+    paths-ignore: [ '**.md', 'doc/**', '.idea/**'] # If only these files are edited, skip
+  pull_request:
+    branches: [ "*" ]
+    paths-ignore: [ '**.md', 'doc/**', '.idea/**']
+  workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
+
+env:
+  # clang-retro release to install. Change it to a numbered release to pin it.
+  CLANG_RETRO_TAG: nightly
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 32-bit protected mode, with the DOS/32A extender as the stub (386 and later).
+          - name: dos32
+            toolchain: clang-retro-dos32.cmake
+            artifact: UMSKT-DOS-x86
+            cputype: 386
+            core: dynamic
+          # 16-bit real mode, large memory model (8086 and later). The
+          # interpreter core runs 16-bit code as a real-mode processor does.
+          - name: dos16
+            toolchain: clang-retro-dos16.cmake
+            artifact: UMSKT-DOS-8086
+            cputype: auto
+            core: normal
+    steps:
+      - name: Checkout Source Tree
+        uses: actions/checkout@v7
+
+      - name: Install DOSBox
+        run: |
+          sudo apt-get -y update
+          sudo apt-get -y install dosbox
+
+      # The "dos" package has the i386-msdos and the i8086-msdos sysroots.
+      - name: Install clang-retro
+        run: |
+          curl -fsSL https://clang-retro.github.io/install.sh | sh -s -- -t "$CLANG_RETRO_TAG" dos
+          echo "CLANG_RETRO_ROOT=$HOME/.local/opt/clang-retro" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/${{ matrix.toolchain }} \
+            -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
+          cmake --build build --parallel
+
+      # GoogleTest cannot run on MS-DOS, so this step is a smoke check of the
+      # program. The unit tests run on the Linux, macOS and Windows ARM64 jobs.
+      # The 32-bit program has the DOS/32A extender as its stub, so the test
+      # needs no DPMI host. The 16-bit program needs nothing. Test 2 validates the key of test 1 to check the
+      # signature arithmetic, and test 4 compares a known confirmation ID.
+      - name: Smoke check in DOSBox
+        run: |
+          mkdir -p dosbox_test
+          cp build/umskt.exe dosbox_test/UMSKT.EXE
+          cat > dosbox_test/TEST1.BAT << 'EOL'
+          @echo off
+          UMSKT.EXE -b 2C -c 365 -s 069420 > TEST1.TXT
+          if errorlevel 1 goto error
+          UMSKT.EXE -b 5A -c 640 -s 069420,999999 > TEST3.TXT
+          if errorlevel 1 goto error
+          UMSKT.EXE -i 253286028742154311079061239762245184619981623171292574 > TEST4.TXT
+          if errorlevel 1 goto error
+          echo done > DONE1.TXT
+          :error
+          exit
+          EOL
+          cat > dosbox_test/dosbox.conf << 'EOL'
+          [sdl]
+          output=surface
+          [cpu]
+          cputype=${{ matrix.cputype }}
+          core=${{ matrix.core }}
+          cycles=max
+          [mixer]
+          nosound=true
+          [autoexec]
+          mount c .
+          c:
+          TEST1.BAT
+          exit
+          EOL
+          cd dosbox_test
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 5m dosbox -conf dosbox.conf -exit
+          test -f DONE1.TXT || { echo "Test run did not complete"; cat TEST*.TXT; exit 1; }
+          key=$(tr -d '\r\n' < TEST1.TXT)
+          echo "BINK1998 key: $key"
+          echo "BINK2002 key: $(tr -d '\r\n' < TEST3.TXT)"
+          echo "$key" | grep -qE '^[BCDFGHJKMPQRTVWXY2346789]{5}(-[BCDFGHJKMPQRTVWXY2346789]{5}){4}$' || { echo "Test 1 failed"; exit 1; }
+          tr -d '\r' < TEST3.TXT | grep -qE '^[BCDFGHJKMPQRTVWXY2346789]{5}(-[BCDFGHJKMPQRTVWXY2346789]{5}){4}$' || { echo "Test 3 failed"; exit 1; }
+          cid=$(tr -d '\r\n' < TEST4.TXT)
+          [ "$cid" = "020052-539422-707952-510766-409626-387731-998883" ] || { echo "Test 4 failed: [$cid]"; exit 1; }
+          printf '@echo off\r\nUMSKT.EXE -b 2C -V %s > TEST2.TXT\r\nif errorlevel 1 goto end\r\necho done > DONE2.TXT\r\n:end\r\nexit\r\n' "$key" > TEST2.BAT
+          sed -i 's/TEST1.BAT/TEST2.BAT/' dosbox.conf
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 5m dosbox -conf dosbox.conf -exit
+          test -f DONE2.TXT || { echo "Test 2 failed: key not valid"; cat TEST2.TXT; exit 1; }
+          echo "All DOS tests passed"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: build/umskt.exe

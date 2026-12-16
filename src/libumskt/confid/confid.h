@@ -25,7 +25,8 @@
 
 #include "../libumskt.h"
 
-// Confirmation ID generator constants
+// Confirmation ID generator results. The values are the same as the
+// UMSKT_CONFID_ values of the C interface.
 #define SUCCESS 0
 #define ERR_TOO_SHORT 1
 #define ERR_TOO_LARGE 2
@@ -34,40 +35,62 @@
 #define ERR_UNKNOWN_VERSION 5
 #define ERR_UNLUCKY 6
 
+/**
+ * The product family of a confirmation ID. The values are the same as the
+ * UMSKT_CONFID_MODE_ values of the C interface.
+ */
+enum class ConfidMode : int {
+    Windows = 0,   /**< Windows XP and Server 2003. */
+    OfficeXP = 1,  /**< Office XP. */
+    Office2K3 = 2, /**< Office 2003. Needs a product ID. */
+    Office2K7 = 3, /**< Office 2007. Needs a product ID. */
+    PlusDME = 4,   /**< Plus! Digital Media Edition. */
+    OfficeAcc = 5  /**< Office Access. */
+};
 
-typedef struct {
-    QWORD u[2];
-    QWORD v[2];
-} TDivisor;
+namespace umskt::confid {
+struct ConfidParams;
+}
 
-EXPORT class ConfirmationID {
-    static int calculateCheckDigit(int pid);
-    static QWORD residue_add(QWORD x, QWORD y);
-    static QWORD residue_sub(QWORD x, QWORD y);
-    static QWORD __umul128(QWORD a, QWORD b, QWORD* hi);
-    static QWORD ui128_quotient_mod(QWORD lo, QWORD hi);
-    static QWORD residue_mul(QWORD x, QWORD y);
-    static QWORD residue_pow(QWORD x, QWORD y);
-    static QWORD inverse(QWORD u, QWORD v);
-    static QWORD residue_inv(QWORD x);
-    static QWORD residue_sqrt(QWORD what);
-    static int find_divisor_v(TDivisor* d);
-    static int polynomial_mul(int adeg, const QWORD a[], int bdeg, const QWORD b[], int resultprevdeg, QWORD result[]);
-    static int polynomial_div_monic(int adeg, QWORD a[], int bdeg, const QWORD b[], QWORD* quotient);
-    static void polynomial_xgcd(int adeg, const QWORD a[3], int bdeg, const QWORD b[3], int* pgcddeg, QWORD gcd[3], int* pmult1deg, QWORD mult1[3], int* pmult2deg, QWORD mult2[3]);
-    static int u2poly(const TDivisor* src, QWORD polyu[3], QWORD polyv[2]);
-    static void divisor_add(const TDivisor* src1, const TDivisor* src2, TDivisor* dst);
-    static void divisor_mul(const TDivisor* src, QWORD mult, TDivisor* dst);
-    static void divisor_mul128(const TDivisor* src, QWORD mult_lo, QWORD mult_hi, TDivisor* dst);
-    static unsigned rol(unsigned x, int shift);
-    static void sha1_single_block(unsigned char input[64], unsigned char output[20]);
-    static void decode_iid_new_version(unsigned char* iid, unsigned char* hwid, int* version);
-    static void Mix(unsigned char* buffer, size_t bufSize, const unsigned char* key, size_t keySize);
-    static void Unmix(unsigned char* buffer, size_t bufSize, const unsigned char* key, size_t keySize);
-
+class ConfirmationID {
 public:
-    static int Generate(const char* installation_id_str, char confirmation_id[49], int mode, const char *productid, bool overrideVersion);
-    //EXPORT static int CLIRun();
+    /**
+     * Find if an integer is a valid ConfidMode value.
+     *
+     * @param mode The integer.
+     * @return true for 0 to 5, false for other values.
+     */
+    static bool isValidMode(int mode);
+
+    /**
+     * Get the name of the "Activation" entry of keys.json that has the
+     * constants of a mode.
+     *
+     * @param mode The mode.
+     * @return The entry name. Do not free it.
+     */
+    static const char *activationName(ConfidMode mode);
+
+    /**
+     * Calculate the confirmation ID for an installation ID.
+     *
+     * The function has no shared state, so threads can call it at the same time.
+     *
+     * @param params The constants of the product family of the mode, from the
+     *               "Activation" section of keys.json (ConfidParams::fromDecimal).
+     *               Windows uses "Windows XP"; Office XP, 2003 and 2007 use
+     *               "Office XP / Office 2003"; Plus! DME and Office Access use
+     *               "Windows XP Plus! Digital Media Edition".
+     * @param installation_id_str The installation ID. Spaces and hyphens are ignored.
+     * @param confirmation_id Receives the confirmation ID text (48 characters and a NUL).
+     * @param mode The product family.
+     * @param productid The product ID. Office 2003 and Office 2007 need it. Else NULL.
+     * @param overrideVersion true to accept an installation ID with an unknown version.
+     * @return SUCCESS (0), or one of the ERR_* values.
+     */
+    static int Generate(const umskt::confid::ConfidParams &params, const char *installation_id_str,
+                        char confirmation_id[49], ConfidMode mode, const char *productid,
+                        bool overrideVersion);
 };
 
 #endif //UMSKT_CONFID_H

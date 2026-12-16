@@ -28,26 +28,30 @@ on:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
 
 jobs:
+  # The ARM64 build runs on an ARM64 runner, so that the unit tests can run
+  # after the build.
   build:
-    runs-on: windows-latest
+    runs-on: windows-11-arm
     strategy:
-        fail-fast: false
-        matrix:
-            include:
-           #   - arch: arm32
-           #     arch_compilename: amd64_arm
-           #     cmake_arch: ARM
-              - arch: arm64
-                arch_compilename: amd64_arm64
-                cmake_arch: ARM64
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            cmake_arch: ARM64
     steps:
-      - name: Setup MSVC for ${{ matrix.arch }}
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: ${{ matrix.arch_compilename }}
-
+      # The Visual Studio generator finds the ${{ matrix.cmake_arch }} tools
+      # itself (-A). A developer command prompt (ilammy/msvc-dev-cmd, which
+      # targets Node.js 20) is not necessary. -T ClangCL compiles with clang-cl
+      # (LLVM), the first-party compiler of UMSKT.
       - name: Checkout Source Tree
         uses: actions/checkout@v7
 
@@ -56,41 +60,25 @@ jobs:
         run: |
           cmake -G "Visual Studio 18 2026" `
             -A ${{ matrix.cmake_arch }} `
+            -T ClangCL `
             -DWINDOWS_ARM=ON `
-            -DCMAKE_POLICY_VERSION_MINIMUM="3.5" `
-            .
+            -DUMSKT_BUILD_TESTS=ON `
+            -DUMSKT_BUILD_LIBRARY=ON `
+            -DUMSKT_VERSION_SUFFIX='${{ inputs.version_suffix }}' `
+            -S . -B build
 
       - name: Build UMSKT
         shell: pwsh
         run: |
-          cmake --build . --config Release
+          cmake --build build --config Release
+
+      - name: Run the unit tests
+        shell: pwsh
+        run: |
+          ctest --test-dir build -C Release --output-on-failure
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
           name: UMSKT-WinNT-${{ matrix.arch }}
-          path: Release/umskt.exe
-
-  test-arm64:
-    needs: build
-    if: success()
-    runs-on: windows-11-arm
-    strategy:
-      matrix:
-        arch: [arm64]
-    steps:
-      - name: Download ARM64 artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: UMSKT-WinNT-${{ matrix.arch }}
-          path: .
-
-      - name: Run tests
-        shell: pwsh
-        run: |
-          Write-Host Test 1 - generating key `(BINK1998`)
-          .\umskt.exe -b 2C -c 365 -s 069420,999999 -v
-          Write-Host Test 2 - generating key `(BINK2002`)
-          .\umskt.exe -b 5A -c 640 -s 069420,999999 -v
-          Write-Host Test 3 - generatng confid
-          .\umskt.exe -i 253286028742154311079061239762245184619981623171292574 
+          path: build/Release/umskt.exe

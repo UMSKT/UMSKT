@@ -24,6 +24,7 @@
 #define UMSKT_LIBUMSKT_H
 
 #include "../typedefs.h"
+#include "../byteorder.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -43,13 +44,13 @@
 #define SHA_MSG_LENGTH_XP       (4 + 2 * FIELD_BYTES)
 #define SHA_MSG_LENGTH_2003     (3 + 2 * FIELD_BYTES_2003)
 
-#define NEXTSNBITS(field, n, offset)   (((QWORD)(field) >> (offset)) & ((1ULL << (n)) - 1))
+#define NEXTSNBITS(field, n, offset)   (((u64)(field) >> (offset)) & ((1ULL << (n)) - 1))
 #define FIRSTNBITS(field, n)           NEXTSNBITS((field), (n), 0)
 
-#define HIBYTES(field, bytes)          NEXTSNBITS((QWORD)(field), ((bytes) * 8), ((bytes) * 8))
-#define LOBYTES(field, bytes)          FIRSTNBITS((QWORD)(field), ((bytes) * 8))
+#define HIBYTES(field, bytes)          NEXTSNBITS((u64)(field), ((bytes) * 8), ((bytes) * 8))
+#define LOBYTES(field, bytes)          FIRSTNBITS((u64)(field), ((bytes) * 8))
 
-#define BYDWORD(n)                     (DWORD)(*((n) + 0) | *((n) + 1) << 8 | *((n) + 2) << 16 | *((n) + 3) << 24)
+#define BYDWORD(n)                     ((u32)umskt::loadLE32(n))
 #define BITMASK(n)                     ((1ULL << (n)) - 1)
 
 enum {
@@ -59,12 +60,54 @@ enum {
     UMSKT_PROGRESS_VERIFY = 3
 };
 
+/**
+ * A receiver of progress reports (interface).
+ *
+ * The library reports long operations (point multiplication, the key
+ * search, validation) to one sink. A C caller uses UMSKT::setProgress with a
+ * function pointer: the library then wraps the function in a sink. A C++
+ * caller can derive from this class and use UMSKT::setProgressSink.
+ *
+ * The destructor is protected and not virtual: the library never deletes a
+ * sink. The caller owns it and keeps it valid while it is set.
+ */
+class ProgressSink {
+public:
+    /**
+     * Receive a progress report.
+     *
+     * @param phase One of UMSKT_PROGRESS_MUL, UMSKT_PROGRESS_GEN or UMSKT_PROGRESS_VERIFY.
+     * @param current The completed amount of work.
+     * @param total The full amount of work.
+     */
+    virtual void report(int phase, unsigned current, unsigned total) = 0;
+
+    /**
+     * End the current progress line, because other output follows
+     * (UMSKT_PROGRESS_BREAK).
+     */
+    virtual void lineBreak() = 0;
+
+protected:
+    /** Only a derived class can destroy a sink. */
+    ~ProgressSink() = default;
+};
+
 class UMSKT {
 public:
     class PIDGEN2;
     class PIDGEN3;
     class ConfigurationID;
 
+    /**
+     * Callback that receives progress reports.
+     *
+     * @param phase One of the UMSKT_PROGRESS_* values. UMSKT_PROGRESS_BREAK
+     *              tells the callback to end the current progress line.
+     * @param current The completed amount of work.
+     * @param total The full amount of work.
+     * @param user The user pointer given to setProgress.
+     */
     typedef void (*ProgressFn)(int phase, unsigned current, unsigned total, void *user);
 
 #ifdef UMSKT_FREESTANDING
@@ -72,19 +115,76 @@ public:
 #else
     static FILE *debug;
 #endif
+    /**
+     * Turn debug output on or off.
+     *
+     * In hosted builds, on = 1 sends debug output to stderr. on = 0 does not change
+     * the stream after it was set to stderr.
+     * In freestanding builds, the value turns output on (non-zero) or off (0).
+     *
+     * @param on Non-zero to turn debug output on.
+     */
     static void setDebug(int on);
+    /**
+     * Write a formatted debug message (printf format) when debug output is on.
+     *
+     * The function ends the current progress line before it writes.
+     *
+     * @param fmt The format string. NULL is ignored.
+     */
     static void debugf(const char *fmt, ...);
+    /**
+     * Set the progress callback.
+     *
+     * @param fn The callback, or NULL to stop progress reports.
+     * @param user A pointer that is given to each call of fn.
+     */
     static void setProgress(ProgressFn fn, void *user);
+    /**
+     * Set the progress sink. This replaces a callback from setProgress.
+     *
+     * @param sink The sink, or NULL to stop progress reports. The caller
+     *             keeps the ownership and keeps the sink valid while it is set.
+     */
+    static void setProgressSink(ProgressSink *sink);
+    /**
+     * Turn progress reports for elliptic curve point multiplication on or off.
+     *
+     * @param on Non-zero to turn the reports on.
+     */
     static void setMulProgress(int on);
+    /**
+     * Set the phase value that point multiplication uses in its progress reports.
+     *
+     * @param phase One of the UMSKT_PROGRESS_* values.
+     */
     static void setEcProgressPhase(int phase);
+    /**
+     * Set a short label for progress output. The label is cut to 23 characters.
+     *
+     * @param label The label, or NULL to clear it.
+     */
     static void setProgressLabel(const char *label);
+    /**
+     * Get the current progress label.
+     *
+     * @return The label. It is an empty string if no label is set.
+     */
     static const char *getProgressLabel(void);
+    /**
+     * Tell the progress callback to end the current line (UMSKT_PROGRESS_BREAK).
+     *
+     * The function sends the break only one time until the next progress report.
+     */
     static void suspendProgressLine(void);
+    /**
+     * Send a progress report to the progress callback, if one is set.
+     *
+     * @param phase One of the UMSKT_PROGRESS_* values.
+     * @param current The completed amount of work.
+     * @param total The full amount of work.
+     */
     static void reportProgress(int phase, unsigned current, unsigned total);
-
-    // RNG utility functions
-    static int umskt_rand_bytes(unsigned char *buf, int num);
-    static int umskt_bn_rand(BIGNUM *rnd, int bits, int top, int bottom);
 };
 
 #endif //UMSKT_LIBUMSKT_H

@@ -23,46 +23,107 @@
 #ifndef UMSKT_BINK2002_H
 #define UMSKT_BINK2002_H
 
-#include "PIDGEN3.h"
+#include "Scheme.h"
 
-EXPORT class PIDGEN3::BINK2002 {
+/**
+ * The Windows Server 2003 type key scheme. Validation: P = s(sG + eK) with
+ * e = SHA1(5D || data || hash || AuthInfo), and the key is valid if
+ * SHA1(79 || data || P.x || P.y) gives the hash.
+ */
+class PIDGEN3::BINK2002 : public PIDGEN3::Scheme<PIDGEN3::BINK2002> {
 public:
-    static void Unpack(
-            QWORD (&pRaw)[2],
-             BOOL &pUpgrade,
-            DWORD &pChannelID,
-            DWORD &pHash,
-            QWORD &pSignature,
-            DWORD &pAuthInfo
-    );
+    /** The fields of a BINK2002 key. */
+    struct Fields {
+        bool upgrade;     /**< Upgrade bit. */
+        u32 channelID;  /**< Channel ID (10 bits). */
+        u32 hash;       /**< Hash (31 bits). */
+        u64 signature;  /**< Signature s (62 bits). */
+        u32 authInfo;   /**< AuthInfo (10 bits). */
+        u32 serial;     /**< Serial (20 bits). Not in the key: checkPoint sets it. */
+    };
 
-    static void Pack(
-            QWORD (&pRaw)[2],
-             BOOL pUpgrade,
-            DWORD pChannelID,
-            DWORD pHash,
-            QWORD pSignature,
-            DWORD pAuthInfo
-    );
+    /** Size in bits of the curve field. */
+    static constexpr int kFieldBits = FIELD_BITS_2003;
 
+    /** The validation point is s(sG + eK). */
+    static constexpr bool kSquareSignature = true;
+
+    /**
+     * Split the raw bits of a key into fields. The serial is set to 0.
+     *
+     * @param pRaw The raw key value.
+     * @param f Receives the fields.
+     */
+    static void Unpack(const RawKey &pRaw, Fields &f);
+
+    /**
+     * Join the fields of a key into raw bits. This is the opposite of Unpack.
+     *
+     * @param pRaw Receives the raw key value.
+     * @param f The fields. The serial is not used.
+     */
+    static void Pack(RawKey &pRaw, const Fields &f);
+
+    /**
+     * Get the scalars of the validation: e = the intermediate signature, s = signature.
+     *
+     * @param f The fields.
+     * @param e Receives e.
+     * @param s Receives s.
+     * @return false on error.
+     */
+    static bool verifyScalars(const Fields &f, umskt::BigNum &e, umskt::BigNum &s);
+
+    /**
+     * Do the hash check of the validation point, and set the serial.
+     *
+     * @param f The fields. Receives the serial.
+     * @param x Coordinate x of P.
+     * @param y Coordinate y of P.
+     * @return true if SHA1(79 || data || P.x || P.y) gives the hash of the fields.
+     */
+    static bool checkPoint(Fields &f, const umskt::BigNum &x, const umskt::BigNum &y);
+
+    /**
+     * Write the fields to the debug output.
+     *
+     * @param f The fields.
+     */
+    static void describe(const Fields &f);
+
+    /**
+     * Validate a BINK2002 product key.
+     *
+     * @param curve Curve of the BINK.
+     * @param pSerial Receives the serial of the key, if not NULL.
+     * @param cdKey Product key, 25 characters with no dashes.
+     * @return true if the key is valid for the curve.
+     */
     static bool Verify(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-            EC_POINT *publicKey,
-               DWORD *pSerial,
-                char (&cdKey)[PK_LENGTH + NULL_TERMINATOR]
+            const PIDGEN3::Curve &curve,
+               u32 *pSerial,
+                const char (&cdKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 
-    static void Generate(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-              BIGNUM *genOrder,
-              BIGNUM *privateKey,
-               DWORD pChannelID,
-               DWORD pAuthInfo,
-                BOOL pUpgrade,
-               DWORD serMin,
-               DWORD serMax,
+    /**
+     * Generate a BINK2002 product key.
+     *
+     * @param curve Curve of the BINK, with the order and the private key.
+     * @param pChannelID Channel ID.
+     * @param pAuthInfo AuthInfo value (10 bits).
+     * @param pUpgrade Upgrade bit.
+     * @param serMin Lowest serial that is accepted.
+     * @param serMax Highest serial that is accepted.
+     * @param pKey Receives the key: 25 characters and a terminator.
+     * @return false if the curve cannot generate keys or an operation fails.
+     */
+    static bool Generate(
+            const PIDGEN3::Curve &curve,
+               u32 pChannelID,
+               u32 pAuthInfo,
+                bool pUpgrade,
+               u32 serMin,
+               u32 serMax,
                 char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 };

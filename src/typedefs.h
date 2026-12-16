@@ -23,37 +23,21 @@
 #ifndef UMSKT_TYPEDEFS_H
 #define UMSKT_TYPEDEFS_H
 
-#include <cstdint>
-#include <cstdbool>
+// C headers, not <cstdbool> and the other C++ forms: the clang-retro FreeBSD
+// sysroot has no C++ standard library headers.
+#include <stdbool.h>
+
+#include "stdint_short.h"
 
 #ifdef DEBUG
-#include <cassert>
-#else
+#include <assert.h>
+#elif !defined(assert)
+// No assert() unless DEBUG. A file that includes <assert.h> first (for example
+// a GoogleTest test) keeps the standard assert().
 #define assert(x) /* nothing */
 #endif
 
-#ifdef _MSC_VER
-#define EXPORT extern "C" __declspec(dllexport)
-#else
-#define EXPORT extern "C"
-#endif
-
-#ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
-#define FNEXPORT EMSCRIPTEN_KEEPALIVE EXPORT
-#else
-#define FNEXPORT EXPORT
-#endif
-
-// Type definitions
-typedef bool     BOOL;
-typedef uint8_t  BYTE;
-typedef uint16_t WORD;
-typedef uint32_t DWORD;
-typedef uint64_t QWORD;
-
-#ifdef __SIZEOF_INT128__
-typedef unsigned __int128 OWORD;
-#endif
+// The C interface of the library is in include/umskt/umskt.h (UMSKT_API).
+// The C++ classes are internal and are not exported.
 
 #endif //UMSKT_TYPEDEFS_H

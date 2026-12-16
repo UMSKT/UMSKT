@@ -24,91 +24,98 @@ on:
   push:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**'] # If only these files are edited, skip
-  pull_request: 
+  pull_request:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
 
+# Static Linux programs, compiled with clang (LLVM), the first-party compiler
+# of UMSKT. The static link (UMSKT_STATIC_EXE) uses the C library of the
+# runner. UMSKT does not use the parts of glibc that need dynamic loading.
+# The GoogleTest unit tests (ctest) examine libumskt, the C interface and the CLI.
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - arch: x86
-            runner: ubuntu-latest
-            use_alpine: true
           - arch: x86_64
             runner: ubuntu-latest
-            use_alpine: true
+            cflags: ""
+            packages: ""
+          - arch: x86
+            runner: ubuntu-latest
+            cflags: "-m32"
+            packages: "gcc-multilib g++-multilib"
           - arch: aarch64
             runner: ubuntu-24.04-arm
-            use_alpine: false
+            cflags: ""
+            packages: ""
     runs-on: ${{ matrix.runner }}
+    env:
+      CC: clang
+      CXX: clang++
     steps:
     - name: Checkout Source Tree
       uses: actions/checkout@v7
 
-    - name: Setup latest Alpine Linux
-      if: ${{ matrix.use_alpine }}
-      uses: jirutka/setup-alpine@v1
-      with:
-        packages: >
-          bash
-          build-base
-          cmake
-          git
-          musl-dev
-        arch: ${{ matrix.arch }}
-        shell-name: alpine-target.sh
-
-    - name: Install Dependencies (Ubuntu ARM64)
-      if: ${{ !matrix.use_alpine }}
+    - name: Install Dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y build-essential cmake git
+        sudo apt-get install -y clang cmake pkg-config ${{ matrix.packages }}
 
-    - name: Configure and build UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-        shell: alpine-target.sh {0}
-
-    - name: Configure and build UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-
-    - name: Test UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
+    - name: Configure and build UMSKT
       run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
-      shell: alpine-target.sh {0}
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+          -DUMSKT_STATIC_EXE=ON -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON \
+          -DCMAKE_C_FLAGS="${{ matrix.cflags }}" -DCMAKE_CXX_FLAGS="${{ matrix.cflags }}" \
+          -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
+        cmake --build build --parallel
+        file build/umskt
 
-    - name: Test UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
+    - name: Run the unit tests
+      run: ctest --test-dir build --output-on-failure
+
+    - name: Test the shared library and its C interface
+      if: ${{ matrix.cflags == '' }}
       run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
+        cmake -S . -B build-shared -DCMAKE_BUILD_TYPE=Release -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX="$PWD/stage"
+        cmake --build build-shared --parallel
+        ctest --test-dir build-shared --output-on-failure -R CAPI
+        cmake --install build-shared
+        # A C89 program links the installed library through pkg-config.
+        # The "Windows XP" constants from the "Activation" section of keys.json.
+        cat > consumer.c << 'EOF'
+        #include <umskt/umskt.h>
+        #include <stdio.h>
+        int main(void) {
+            static const char *const x[6] = {"0", "9433814980383617", "19168316694801104",
+                                             "90078616228674308", "90078616228674308", "1"};
+            char c[UMSKT_CONFID_BUFFER_SIZE];
+            ConfirmationID_Params *params = ConfirmationID_Params_new(
+                "102011604035381881", x, "1315384396487572637498562978064321", "1791516372");
+            int r = ConfirmationID_Generate(params, "253286028742154311079061239762245184619981623171292574",
+                                            c, UMSKT_CONFID_MODE_WINDOWS, NULL, 0);
+            ConfirmationID_Params_free(params);
+            puts(c);
+            return r != UMSKT_CONFID_SUCCESS || UMSKT_GetApiVersion() != UMSKT_API_VERSION;
+        }
+        EOF
+        export PKG_CONFIG_PATH="$PWD/stage/lib/pkgconfig"
+        clang -std=c89 -pedantic -Werror consumer.c $(pkg-config --cflags --libs umskt) -o consumer
+        LD_LIBRARY_PATH="$PWD/stage/lib" ./consumer
 
     - name: Move files to correct directory
       run: |
-          mkdir -p build/actions_upload
-          mv build/umskt build/actions_upload/umskt
+        mkdir -p build/actions_upload
+        mv build/umskt build/actions_upload/umskt
 
     - name: Upload build artifact
       uses: actions/upload-artifact@v7
@@ -116,78 +123,51 @@ jobs:
         name: UMSKT-Linux-${{ matrix.arch }}-static
         path: build/actions_upload
 
-    - name: Configure and build static internal deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=OFF CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-        shell: alpine-target.sh {0}
+  # Big-endian check: the unit tests on 32-bit PowerPC in qemu-ppc. Byte-order
+  # errors show here before they get to the classic Mac OS and Mac OS X
+  # (PowerPC) builds. This job makes no release artifact.
+  big-endian:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Source Tree
+      uses: actions/checkout@v7
 
-    - name: Configure and build static internal deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=OFF CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-
-    - name: Test static internal deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
+    - name: Install Dependencies
       run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
-      shell: alpine-target.sh {0}
+        sudo apt-get update
+        sudo apt-get install -y clang cmake g++-powerpc-linux-gnu qemu-user
 
-    - name: Test static internal deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
+    - name: Configure and build UMSKT for PowerPC
       run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
+        cmake -S . -B build-ppc -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-powerpc-qemu.cmake \
+          -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
+        cmake --build build-ppc --parallel
+        file build-ppc/umskt
 
-    - name: Configure and build shared deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
-        shell: alpine-target.sh {0}
+    - name: Run the unit tests in qemu-ppc
+      run: ctest --test-dir build-ppc --output-on-failure
 
-    - name: Configure and build shared deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
-      uses: threeal/cmake-action@v1
-      with:
-        options: MUSL_STATIC=OFF BUILD_SHARED_LIBS=ON CMAKE_POLICY_VERSION_MINIMUM=3.5
-        run-build: true
+  # The 64-bit BN kernels on a processor with no 128 / 64 bit division
+  # instruction (ARM64). See doc/TESTING.md.
+  arm64-qemu:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Source Tree
+      uses: actions/checkout@v7
 
-    - name: Test shared deps UMSKT (Alpine)
-      if: ${{ matrix.use_alpine }}
+    - name: Install Dependencies
       run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
-      shell: alpine-target.sh {0}
+        sudo apt-get update
+        sudo apt-get install -y clang cmake g++-aarch64-linux-gnu qemu-user
 
-    - name: Test shared deps UMSKT (Ubuntu)
-      if: ${{ !matrix.use_alpine }}
+    - name: Configure and build UMSKT for ARM64
       run: |
-        cd build
-        echo Test 1 - generating key \(BINK1998\)
-        ./umskt -b 2C -c 365 -s 069420,999999 -v
-        echo Test 2 - generating key \(BINK2002\)
-        ./umskt -b 5A -c 640 -s 069420,999999 -v
-        echo Test 3 - generating confid
-        ./umskt -i 253286028742154311079061239762245184619981623171292574
+        cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-aarch64-qemu.cmake \
+          -DUMSKT_BUILD_TESTS=ON -DUMSKT_BUILD_LIBRARY=ON
+        cmake --build build-arm64 --parallel
+        file build-arm64/umskt
+
+    - name: Run the unit tests in qemu-aarch64
+      run: ctest --test-dir build-arm64 --output-on-failure

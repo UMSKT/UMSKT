@@ -23,40 +23,84 @@
 #ifndef UMSKT_BINK1998_H
 #define UMSKT_BINK1998_H
 
-#include "PIDGEN3.h"
+#include "Scheme.h"
 
-EXPORT class PIDGEN3::BINK1998 {
+/**
+ * The Windows XP type key scheme. Validation: P = sG + eK, and the key is
+ * valid if SHA1(serial || P.x || P.y) gives the hash e.
+ */
+class PIDGEN3::BINK1998 : public PIDGEN3::Scheme<PIDGEN3::BINK1998> {
 public:
-    static void Unpack(
-            QWORD (&pRaw)[2],
-             BOOL &pUpgrade,
-            DWORD &pSerial,
-            DWORD &pHash,
-            QWORD &pSignature
-    );
+    /** The fields of a BINK1998 key. */
+    struct Fields {
+        bool upgrade;     /**< Upgrade bit. */
+        u32 serial;     /**< Serial (30 bits): channel ID * 1000000 + sequence. */
+        u32 hash;       /**< Hash e (28 bits). */
+        u64 signature;  /**< Signature s (55 bits). */
+    };
 
-    static void Pack(
-            QWORD (&pRaw)[2],
-             BOOL pUpgrade,
-            DWORD pSerial,
-            DWORD pHash,
-            QWORD pSignature
-    );
+    /** Size in bits of the curve field. */
+    static constexpr int kFieldBits = FIELD_BITS;
 
-    static bool Verify(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-            EC_POINT *publicKey,
-                char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
-    );
+    /** The validation point is sG + eK. */
+    static constexpr bool kSquareSignature = false;
 
-    static void Generate(
-            EC_GROUP *eCurve,
-            EC_POINT *basePoint,
-              BIGNUM *genOrder,
-              BIGNUM *privateKey,
-               DWORD pSerial,
-                BOOL pUpgrade,
+    /**
+     * Split the raw bits of a key into fields.
+     *
+     * @param pRaw The raw key value.
+     * @param f Receives the fields.
+     */
+    static void Unpack(const RawKey &pRaw, Fields &f);
+
+    /**
+     * Join the fields of a key into raw bits. This is the opposite of Unpack.
+     *
+     * @param pRaw Receives the raw key value.
+     * @param f The fields.
+     */
+    static void Pack(RawKey &pRaw, const Fields &f);
+
+    /**
+     * Get the scalars of the validation: e = hash, s = signature.
+     *
+     * @param f The fields.
+     * @param e Receives e.
+     * @param s Receives s.
+     * @return false on error.
+     */
+    static bool verifyScalars(const Fields &f, umskt::BigNum &e, umskt::BigNum &s);
+
+    /**
+     * Do the hash check of the validation point.
+     *
+     * @param f The fields.
+     * @param x Coordinate x of P.
+     * @param y Coordinate y of P.
+     * @return true if SHA1(serial || P.x || P.y) gives the hash of the fields.
+     */
+    static bool checkPoint(Fields &f, const umskt::BigNum &x, const umskt::BigNum &y);
+
+    /**
+     * Write the fields to the debug output.
+     *
+     * @param f The fields.
+     */
+    static void describe(const Fields &f);
+
+    /**
+     * Generate a BINK1998 product key.
+     *
+     * @param curve Curve of the BINK, with the order and the private key k as in keys.json.
+     * @param pSerial Serial: channel ID * 1000000 + sequence.
+     * @param pUpgrade Upgrade bit.
+     * @param pKey Receives the key: 25 characters and a terminator.
+     * @return false if the curve cannot generate keys or an operation fails.
+     */
+    static bool Generate(
+            const PIDGEN3::Curve &curve,
+               u32 pSerial,
+                bool pUpgrade,
                 char (&pKey)[PK_LENGTH + NULL_TERMINATOR]
     );
 };

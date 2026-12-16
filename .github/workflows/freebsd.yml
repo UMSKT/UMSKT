@@ -1,69 +1,95 @@
-# This file is a part of the UMSKT Project 
- # 
- # Copyleft (C) 2019-2023 UMSKT Contributors (et.al.) 
- # 
- # This program is free software: you can redistribute it and/or modify 
- # it under the terms of the GNU Affero General Public License as published by 
- # the Free Software Foundation, either version 3 of the License, or 
- # (at your option) any later version. 
- # 
- # This program is distributed in the hope that it will be useful, 
- # but WITHOUT ANY WARRANTY; without even the implied warranty of 
- # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the 
- # GNU Affero General Public License for more details. 
- # 
- # You should have received a copy of the GNU Affero General Public License 
- # along with this program.  If not, see <http://www.gnu.org/licenses/>. 
- # 
- # @FileCreated by techguy16 on 07/23/2023 
- # @Maintainer techguy16 
-  
- name: FreeBSD
-  
- on: 
+# This file is a part of the UMSKT Project
+#
+# Copyleft (C) 2019-2023 UMSKT Contributors (et.al.)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+# @FileCreated by techguy16 on 07/23/2023
+# @Maintainer techguy16
+
+name: FreeBSD
+
+on:
   push:
     branches: [ "*" ]
     paths-ignore: [ '**.md', 'doc/**', '.idea/**'] # If only these files are edited, skip
   pull_request:
     branches: [ "*" ]
-    paths-ignore: [ '**.md', 'doc/**', '.idea/**'] # If only these files are edited, skip
-
+    paths-ignore: [ '**.md', 'doc/**', '.idea/**']
   workflow_dispatch:
-  
- jobs: 
-   build: 
-     runs-on: ubuntu-latest
-     name: build-x86_64 
-     steps: 
-     - uses: actions/checkout@v7
-  
-     - name: Build & Test in FreeBSD 
-       id: test 
-       uses: vmactions/freebsd-vm@v1 
-       with: 
-         usesh: true 
-         prepare: | 
-           pkg install -y cmake git bash 
-  
-         run: | 
-           mkdir -p build 
-           cd build 
-           cmake .. 
-           make 
-           echo Test 1 - generating key \(BINK1998\)
-           ./umskt -b 2C -c 365 -s 069420,999999 -v
-           echo Test 2 - generating key \(BINK2002\)
-           ./umskt -b 5A -c 640 -s 069420,999999 -v
-           echo Test 2 - generating confid
-           ./umskt -i 253286028742154311079061239762245184619981623171292574
-  
-     - name: Move files to correct directory 
-       run: | 
-           mkdir -p build/actions_upload 
-           mv build/umskt build/actions_upload/umskt 
-  
-     - name: Upload build artifact 
-       uses: actions/upload-artifact@v7
-       with: 
-         name: UMSKT-FreeBSD 
-         path: build/actions_upload
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
+
+env:
+  CLANG_RETRO_TAG: nightly
+
+# A static 32-bit x86 FreeBSD program (FreeBSD 3.0 and later), compiled on
+# Linux with clang-retro (freebsd.cfg). bsdrun, from clang-retro, runs it on
+# the Linux runner for the tests. A virtual machine is not necessary.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Tree
+        uses: actions/checkout@v7
+
+      - name: Install clang-retro
+        run: |
+          curl -fsSL https://clang-retro.github.io/install.sh | sh -s -- -t "$CLANG_RETRO_TAG" i386-unknown-freebsd
+          echo "CLANG_RETRO_ROOT=$HOME/.local/opt/clang-retro" >> "$GITHUB_ENV"
+
+      - name: Configure and build UMSKT
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-freebsd.cmake \
+            -DUMSKT_BUILD_LIBRARY=ON \
+            -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
+          cmake --build build --parallel
+          file build/umskt
+
+      - name: Build bsdrun
+        run: cc -O2 -o bsdrun "$CLANG_RETRO_ROOT/share/clang-retro/bsdrun.c"
+
+      # GoogleTest needs a C++ standard library. The clang-retro FreeBSD
+      # sysroot has none, so the unit tests run on the Linux, macOS and
+      # Windows ARM64 jobs. This step is a short smoke check of the program.
+      - name: Smoke check of the program
+        run: |
+          cd build
+          echo Test 1 - generating key \(BINK1998\)
+          ../bsdrun ./umskt -b 2C -c 365 -s 069420,999999 -v
+          echo Test 2 - generating key \(BINK2002\)
+          ../bsdrun ./umskt -b 5A -c 640 -s 069420,999999 -v
+          echo Test 3 - generating confid
+          cid=$(../bsdrun ./umskt -i 253286028742154311079061239762245184619981623171292574)
+          echo "$cid"
+          test "$cid" = "020052-539422-707952-510766-409626-387731-998883"
+          echo Test 4 - PIDGEN2 key
+          ../bsdrun ./umskt -V 06099-OEM-0009516-11111
+
+      - name: Move files to correct directory
+        run: |
+          mkdir -p build/actions_upload
+          mv build/umskt build/actions_upload/umskt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: UMSKT-FreeBSD-x86
+          path: build/actions_upload

@@ -11,8 +11,11 @@
 extern "C" {
 #endif
 
+/** Detect the processor features one time and keep the result. */
 void umskt_cpu_init(void);
+/** Find if the SSE2 code paths are usable. Returns 1 or 0. */
 int umskt_cpu_has_sse2(void);
+/** Find if the AVX2 code paths are usable. Returns 1 or 0. */
 int umskt_cpu_has_avx2(void);
 
 #ifdef __cplusplus
