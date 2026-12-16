@@ -20,6 +20,13 @@ void umskt_mont_mul_scalar(u32 *r, const u32 *a, const u32 *b, const u32 *n, u32
 /** Limb multiplication with portable C code. See bn_kernels.inc.cpp. */
 void umskt_bn_mul_limbs_scalar(u32 *r, const u32 *a, int an, const u32 *b, int bn);
 
+/** Limb multiplication with 16-bit limbs inside. See bn_kernels_mul16.cpp. */
+void umskt_bn_mul_limbs_mul16(u32 *r, const u32 *a, int an, const u32 *b, int bn);
+/** Remainder of a long division with 16-bit limbs inside. See bn_kernels_mul16.cpp. */
+void umskt_bn_mod_limbs_mul16(u32 *r, const u32 *a, int len, const u32 *m, int n);
+/** Montgomery multiplication with 16-bit limbs inside. See bn_kernels_mul16.cpp. */
+void umskt_mont_mul_mul16(u32 *r, const u32 *a, const u32 *b, const u32 *n, u32 n0, int nw);
+
 #if UMSKT_NATIVE_MUL128
 /** Limb multiplication with 64-bit limbs inside. See bn_kernels_mul64.cpp. */
 void umskt_bn_mul_limbs_mul64(u32 *r, const u32 *a, int an, const u32 *b, int bn);

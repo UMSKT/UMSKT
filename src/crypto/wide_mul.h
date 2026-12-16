@@ -9,7 +9,7 @@
  *
  * UMSKT_NATIVE_MUL128 is 1 if the processor has a 64-bit multiplication
  * with a 128-bit result (x86-64, ARM64, PowerPC64, RISC-V 64 and others),
- * else 0. When it is 0, mul128 uses four 32-bit multiplications.
+ * else 0. When it is 0, mul128 uses four 32-bit multiplications (mul32x32).
  *
  * Define UMSKT_NO_NATIVE_MUL128 to use the 32-bit code on a 64-bit
  * processor: for example, to benchmark or test the code of the 32-bit
@@ -35,7 +35,56 @@
 #define UMSKT_NATIVE_MUL128 0
 #endif
 
+// UMSKT_LIMB16 is 1 on 16-bit processors (8086), else 0. These processors
+// have a 16 x 16 = 32 bit multiplication only, and the compiler calls a
+// library function for each 64-bit multiplication.
+#if defined(__I86__) || defined(_M_I86)
+#define UMSKT_LIMB16 1
+#else
+#define UMSKT_LIMB16 0
+#endif
+
 namespace umskt {
+
+/**
+ * Multiply two 32-bit numbers with four 16 x 16 = 32 bit multiplications.
+ * mul32x32 uses this function on 16-bit processors. All builds compile it,
+ * so that the unit tests can check it.
+ *
+ * @param a The first factor.
+ * @param b The second factor.
+ * @return The 64-bit product.
+ */
+inline u64 mul32x32_parts(u32 a, u32 b) {
+    u16 al = (u16)a, ah = (u16)(a >> 16);
+    u16 bl = (u16)b, bh = (u16)(b >> 16);
+    u32 ll = (u32)al * bl;
+    u32 lh = (u32)al * bh;
+    u32 hl = (u32)ah * bl;
+    u32 hh = (u32)ah * bh;
+    u32 mid = (ll >> 16) + (u16)lh + (u16)hl;
+    u32 hi = hh + (lh >> 16) + (hl >> 16) + (mid >> 16);
+    return (u64)hi << 32 | (u32)(mid << 16 | (u16)ll);
+}
+
+/**
+ * Multiply two 32-bit numbers and get the 64-bit product.
+ *
+ * On 16-bit processors (UMSKT_LIMB16) the function uses mul32x32_parts,
+ * not the 64 x 64 bit library function of the compiler (__muldi3). Other
+ * processors use one multiplication.
+ *
+ * @param a The first factor.
+ * @param b The second factor.
+ * @return The product.
+ */
+inline u64 mul32x32(u32 a, u32 b) {
+#if UMSKT_LIMB16
+    return mul32x32_parts(a, b);
+#else
+    return (u64)a * b;
+#endif
+}
 
 /**
  * Multiply two 64-bit numbers and get the 128-bit product.
@@ -60,15 +109,15 @@ inline u64 mul128(u64 a, u64 b, u64 *hi) {
     return a * b;
 #else
     // a * b = ah * bh * 2^64 + (ah * bl + al * bh) * 2^32 + al * bl
-    u64 ah = a >> 32, al = a & 0xFFFFFFFFu;
-    u64 bh = b >> 32, bl = b & 0xFFFFFFFFu;
-    u64 ad = ah * bl;
-    u64 bd = al * bl;
-    u64 adbc = ad + al * bh;
+    u32 ah = (u32)(a >> 32), al = (u32)a;
+    u32 bh = (u32)(b >> 32), bl = (u32)b;
+    u64 ad = mul32x32(ah, bl);
+    u64 bd = mul32x32(al, bl);
+    u64 adbc = ad + mul32x32(al, bh);
     u64 adbc_carry = adbc < ad ? 1 : 0;
     u64 lo = bd + (adbc << 32);
     u64 lo_carry = lo < bd ? 1 : 0;
-    *hi = ah * bh + (adbc >> 32) + (adbc_carry << 32) + lo_carry;
+    *hi = mul32x32(ah, bh) + (adbc >> 32) + (adbc_carry << 32) + lo_carry;
     return lo;
 #endif
 }

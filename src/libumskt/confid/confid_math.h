@@ -95,6 +95,9 @@ public:
     /** Calculate x^-1 mod p. x must not be 0. */
     u64 inv(u64 x) const;
 
+    /** Calculate x^-1 mod p with shifts and subtractions only. inv() uses it on 16-bit processors. */
+    u64 invBinary(u64 x) const;
+
     /**
      * Find a square root mod p with the Tonelli-Shanks algorithm.
      *

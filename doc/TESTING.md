@@ -16,7 +16,8 @@ The test suites are:
 
 | Test suite | Part | What the tests examine |
 | --- | --- | --- |
-| `MiniBN` | `src/crypto/mini_bn.cpp`, `bn_kernels_mul64.cpp` | Decimal and byte conversion, modular arithmetic, modular square root, word division, the long division (32-bit and 64-bit limbs, with the correction and add-back steps), the stack paths of the modular functions, and the agreement of all limb multiplication kernels. |
+| `MiniBN` | `src/crypto/mini_bn.cpp`, `bn_limbs.h`, `bn_kernels_mul64.cpp`, `bn_kernels_mul16.cpp` | Decimal and byte conversion, modular arithmetic, modular square root, word division, the long division (16-bit, 32-bit and 64-bit limbs, with the correction and add-back steps), the stack paths of the modular functions, and the agreement of all limb multiplication and Montgomery kernels. |
+| `WideMul` | `src/crypto/wide_mul.h` | The 32 x 32 bit multiplication with 16-bit parts (8086), and the 128-bit multiplication and division. |
 | `MiniEC` | `src/crypto/mini_ec.cpp` | Point addition and multiplication on the BINK 2E curve. |
 | `MiniSHA1` | SHA-1 | The FIPS 180 digests of `"abc"` and of the empty string. |
 | `Crypto` | `src/crypto/crypto.cpp`, `PIDGEN3::Curve` | Conversions, copy and move, the `OwnedHandle` move and self-move, word and modular operations, point arithmetic, SHA-1, loading a curve. |
@@ -26,7 +27,7 @@ The test suites are:
 | `BINK2002` | `src/libumskt/pidgen3/BINK2002.cpp` | Pack and unpack, a known valid key, invalid keys, generate then validate, serial range. |
 | `KeyLayoutTest` | `src/libumskt/pidgen3/Scheme.h` | A typed test for each scheme: Unpack, Pack and Base24 give the same raw value for 2000 keys. The `KeyLayout` concept is checked at compile time. |
 | `Progress` | `src/libumskt/debugoutput.cpp` | A `ProgressSink` receives the reports of a key search, and the C callback adapter of `setProgress`. |
-| `ConfID` | `src/libumskt/confid/confid.cpp`, `confid_math.cpp` | Confirmation IDs for known installation IDs, the error codes, the field laws of `Residue`, an invalid `ConfidMode`, and two threads with different modes at the same time. |
+| `ConfID` | `src/libumskt/confid/confid.cpp`, `confid_math.cpp` | Confirmation IDs for known installation IDs, the error codes, the field laws of `Residue`, the binary inverse of the 8086 build, an invalid `ConfidMode`, and two threads with different modes at the same time. |
 | `ConfIDParams` | `src/libumskt/confid/confid_math.cpp` | `ConfidParams::fromDecimal` makes the same constants as the former built-in constants, for the three product families. It refuses values that are not valid. |
 | `CliOptions` | `src/cli/options.cpp` | The defaults and each option group, `--help`, `--version` and errors. |
 | `CliUtil` | `src/cli/util.cpp` | Decimal and hexadecimal parsing and the string helpers. |

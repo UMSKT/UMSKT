@@ -185,6 +185,7 @@ set(UMSKT_LIB_SOURCES
     src/crypto/cpu_features.cpp
     src/crypto/bn_kernels_scalar.cpp
     src/crypto/bn_kernels_mul64.cpp
+    src/crypto/bn_kernels_mul16.cpp
     src/crypto/mini_bn.cpp
     src/crypto/mini_ec.cpp
     src/crypto/mini_rand.cpp

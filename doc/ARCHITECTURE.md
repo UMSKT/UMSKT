@@ -8,7 +8,7 @@ This document gives the source layout of UMSKT and the build targets.
 | --- | --- |
 | `src/cli/` | The command-line program. It parses the arguments, reads `keys.json` and calls libumskt. |
 | `src/libumskt/` | The library. PIDGEN2, PIDGEN3 (BINK1998 and BINK2002), confirmation IDs, debug and progress output. |
-| `src/crypto/` | Big-number, elliptic-curve, SHA-1 and random-number code. `crypto.h` has the classes that libumskt uses. The `mini_*` files have the C functions under the classes. |
+| `src/crypto/` | Big-number, elliptic-curve, SHA-1 and random-number code. `crypto.h` has the classes that libumskt uses. The `mini_*` files have the C functions under the classes. `bn_limbs.h` and the `bn_kernels_*` files have the limb arithmetic for 16-bit, 32-bit and 64-bit processors. |
 | `include/umskt/` | The public C header `umskt.h` of libumskt. Refer to [LIBRARY.md](LIBRARY.md). |
 | `src/windows/` | The freestanding Windows C runtime, the JSON parser and the resources. |
 | `cmake/` | CMake scripts. `embed_keys.cmake` puts `keys.json` into the program. `check_win_baseline.cmake` checks the Windows programs. `toolchains/` has the clang-retro toolchain files. Refer to [BUILDING.md](BUILDING.md). |

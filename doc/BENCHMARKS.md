@@ -21,7 +21,7 @@ The benchmarks are not part of CI. Run them by hand before and after you change 
 
 3. Run the program two times. If a value changes by more than 10%, the computer was busy. Run it again.
 
-To measure the 32-bit code of the Windows x86 and MS-DOS targets on a 64-bit computer, add `-DCMAKE_CXX_FLAGS=-DUMSKT_NO_NATIVE_MUL128` to the configure command.
+To measure the 32-bit code of the Windows x86 and MS-DOS targets on a 64-bit computer, add `-DCMAKE_CXX_FLAGS=-DUMSKT_NO_NATIVE_MUL128` to the configure command. To measure the real 32-bit code, build with `-m32` (on Debian and Ubuntu, install `g++-multilib`).
 
 `umskt_bench` does not run on the 16-bit MS-DOS target. For that target, use the sampling profiler in DOSBox. Refer to [tools/dosprof/README.md](../tools/dosprof/README.md).
 

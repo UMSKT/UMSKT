@@ -176,6 +176,28 @@ TEST(ConfID, ResidueFieldLaws) {
 }
 
 /**
+ * The binary inverse of the 16-bit build gives the same result as the
+ * division form of the other builds.
+ */
+TEST(ConfID, BinaryInverseAgrees) {
+    using namespace umskt::confid;
+    const ConfidParams loaded[] = {load(kActWindows), load(kActOffice), load(kActPlusDme)};
+    for (const ConfidParams &family : loaded) {
+        Field F(family);
+        u64 x = 0x9E3779B97F4A7C15ull % F.mod();
+        for (int i = 0; i < 2000; i++) {
+            x = F.mul(x, 0x5851F42D4C957F2Dull % F.mod()) + 1;
+            if (x >= F.mod()) {
+                x -= F.mod();
+            }
+            ASSERT_EQ(F.invBinary(x), F.inv(x)) << "iteration " << i;
+        }
+        EXPECT_EQ(F.invBinary(1), 1u);
+        EXPECT_EQ(F.mul(F.invBinary(F.mod() - 1), F.mod() - 1), 1u);
+    }
+}
+
+/**
  * Generate has no shared state: two threads with different product families
  * at the same time both get their known confirmation IDs.
  */

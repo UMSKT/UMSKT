@@ -192,8 +192,20 @@ u64 Field::pow(u64 x, u64 y) const {
     return res;
 }
 
-/** Calculate x^-1 mod p with the extended Euclidean algorithm. */
+/**
+ * Calculate x^-1 mod p with the extended Euclidean algorithm.
+ *
+ * 16-bit processors (UMSKT_LIMB16) use invBinary. Other processors use
+ * the division form here: umskt_bench shows invBinary 2 times slower on
+ * x86-64 and about 20% slower on x86.
+ *
+ * @param x The number to invert. If it is 0, the result is 1.
+ * @return The inverse of x.
+ */
 u64 Field::inv(u64 x) const {
+#if UMSKT_LIMB16
+    return invBinary(x);
+#else
     u64 u = x, v = p_.mod;
     s64 xu = 1, xv = 0;
     while (u > 1) {
@@ -208,6 +220,47 @@ u64 Field::inv(u64 x) const {
     }
     xu += (xu < 0 ? (s64)p_.mod : 0);
     return (u64)xu;
+#endif
+}
+
+/**
+ * Calculate x^-1 mod p with the binary extended Euclidean algorithm.
+ *
+ * The function uses shifts and subtractions only. The division form in
+ * inv() calls the 64-bit division of the compiler (__udivdi3) for each
+ * step on 16-bit processors, and on the 8086 that division used about
+ * half of the run time of a confirmation ID.
+ *
+ * @param x The number to invert. If it is 0, the result is 1.
+ * @return The inverse of x.
+ */
+u64 Field::invBinary(u64 x) const {
+    const u64 p = p_.mod;
+    if (x == 0) {
+        return 1;
+    }
+    u64 u = x, v = p;
+    u64 x1 = 1, x2 = 0;
+    // Invariants: x1 * x = u and x2 * x = v (mod p). p is less than 2^63,
+    // so the sums do not overflow.
+    while (u != 1 && v != 1) {
+        while (!(u & 1)) {
+            u >>= 1;
+            x1 = (x1 & 1) ? (x1 + p) >> 1 : x1 >> 1;
+        }
+        while (!(v & 1)) {
+            v >>= 1;
+            x2 = (x2 & 1) ? (x2 + p) >> 1 : x2 >> 1;
+        }
+        if (u >= v) {
+            u -= v;
+            x1 = sub(x1, x2);
+        } else {
+            v -= u;
+            x2 = sub(x2, x1);
+        }
+    }
+    return u == 1 ? x1 : x2;
 }
 
 /** Find a square root mod p with the Tonelli-Shanks algorithm. */

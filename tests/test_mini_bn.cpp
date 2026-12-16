@@ -17,6 +17,7 @@
 #include "test_vectors.h"
 
 #include "crypto/mini_openssl.h"
+#include "crypto/bn_kernels.h"
 
 static const char kA[] = "123456789012345678901234567890123456789012345678901234567890";
 static const char kB[] = "987654321098765432109876543210987654321098765432109876543210";
@@ -225,7 +226,7 @@ static BIGNUM *fromLimbs(const u32 *limbs, int count) {
 }
 
 /**
- * The long division of bn_mod, both the 32-bit and the 64-bit limb paths:
+ * The long division of bn_mod, with the 16-bit, 32-bit and 64-bit limb paths:
  * for a = q * m + rem with rem < m, the remainder a mod m must be rem. The test makes a with limb arithmetic in
  * the test, so that the check does not use the division under test.
  */
@@ -272,6 +273,15 @@ TEST(MiniBN, ModLongDivision) {
             carry = acc >> 32;
         }
 
+        // The 16-bit limb kernel of the 8086 build, called directly.
+        if (qn + mn + 1 <= 72) {
+            u32 got[20] = {0};
+            umskt_bn_mod_limbs_mul16(got, a, qn + mn + 1, m, mn);
+            for (int i = 0; i < mn; i++) {
+                ASSERT_EQ(got[i], rem[i]) << "mul16 iteration " << iter << " limb " << i;
+            }
+        }
+
         BIGNUM *bm = fromLimbs(m, mn), *ba = fromLimbs(a, qn + mn + 1), *br = fromLimbs(rem, mn);
         BIGNUM *zero = BN_new(), *out = BN_new();
         ASSERT_TRUE(BN_mod_add(out, ba, zero, bm, NULL));
@@ -283,8 +293,6 @@ TEST(MiniBN, ModLongDivision) {
         BN_free(out);
     }
 }
-
-#include "crypto/bn_kernels.h"
 
 /**
  * Every limb multiplication kernel of this build must give the same
@@ -302,6 +310,10 @@ TEST(MiniBN, KernelsAgree) {
                 b[i] = testLimb(state);
             }
             umskt_bn_mul_limbs_scalar(want, a, an, b, bn);
+            umskt_bn_mul_limbs_mul16(got, a, an, b, bn);
+            for (int i = 0; i < an + bn + 1; i++) {
+                ASSERT_EQ(got[i], want[i]) << "mul16 " << an << "x" << bn << " limb " << i;
+            }
 #if UMSKT_NATIVE_MUL128
             umskt_bn_mul_limbs_mul64(got, a, an, b, bn);
             for (int i = 0; i < an + bn + 1; i++) {
@@ -309,6 +321,41 @@ TEST(MiniBN, KernelsAgree) {
             }
 #endif
             (void)got;
+        }
+    }
+}
+
+/**
+ * The Montgomery kernel with 16-bit limbs must give the same result as the
+ * portable kernel with 32-bit limbs, for all sizes up to 32 limbs.
+ */
+TEST(MiniBN, MontKernelsAgree) {
+    u32 state = 0x68E31DA4u;
+    for (int nw = 1; nw <= 32; nw++) {
+        for (int iter = 0; iter < 20; iter++) {
+            u32 n[32], a[32], b[32], want[32], got[32];
+            for (int i = 0; i < nw; i++) {
+                n[i] = testLimb(state);
+            }
+            n[0] |= 1u;
+            if (n[nw - 1] == 0) {
+                n[nw - 1] = 1u;
+            }
+            // a and b must be less than n: use one limb less, or for one limb a value below n.
+            for (int i = 0; i < nw; i++) {
+                a[i] = i < nw - 1 ? testLimb(state) : (nw == 1 ? testLimb(state) % n[0] : 0);
+                b[i] = i < nw - 1 ? testLimb(state) : (nw == 1 ? testLimb(state) % n[0] : 0);
+            }
+            u32 inv = n[0];
+            for (int k = 0; k < 5; k++) {
+                inv *= 2u - n[0] * inv;
+            }
+            u32 n0 = 0u - inv;
+            umskt_mont_mul_scalar(want, a, b, n, n0, nw);
+            umskt_mont_mul_mul16(got, a, b, n, n0, nw);
+            for (int i = 0; i < nw; i++) {
+                ASSERT_EQ(got[i], want[i]) << "nw " << nw << " iteration " << iter << " limb " << i;
+            }
         }
     }
 }
@@ -358,6 +405,24 @@ TEST(MiniBN, ModularFastPathsAgree) {
 }
 
 #include "crypto/wide_mul.h"
+
+/**
+ * The 16-bit parts multiplication of the 8086 build must agree with the
+ * 64-bit multiplication of the compiler.
+ */
+TEST(WideMul, Mul32x32PartsAgree) {
+    u32 state = 0x2C1B3C6Du;
+    const u32 edges[] = {0u, 1u, 0xFFFFu, 0x10000u, 0xFFFFFFFFu, 0x80000000u};
+    for (u32 a : edges) {
+        for (u32 b : edges) {
+            ASSERT_EQ(umskt::mul32x32_parts(a, b), (u64)a * b) << a << " * " << b;
+        }
+    }
+    for (int iter = 0; iter < 20000; iter++) {
+        u32 a = testLimb(state), b = testLimb(state);
+        ASSERT_EQ(umskt::mul32x32_parts(a, b), (u64)a * b) << "iteration " << iter;
+    }
+}
 
 #if defined(__SIZEOF_INT128__)
 /**

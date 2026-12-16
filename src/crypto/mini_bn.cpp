@@ -10,6 +10,7 @@
 
 #include "mini_openssl.h"
 #include "bn_kernels.h"
+#include "bn_limbs.h"
 #include "cpu_features.h"
 
 #include <stdlib.h>
@@ -18,9 +19,15 @@
 typedef void (*umskt_mont_mul_fn)(u32 *r, const u32 *a, const u32 *b, const u32 *n, u32 n0, int nw);
 typedef void (*umskt_bn_mul_limbs_fn)(u32 *r, const u32 *a, int an, const u32 *b, int bn);
 
+#if UMSKT_LIMB16
+static umskt_mont_mul_fn g_mont_mul = umskt_mont_mul_mul16;
+#else
 static umskt_mont_mul_fn g_mont_mul = umskt_mont_mul_scalar;
+#endif
 #if UMSKT_NATIVE_MUL128
 static umskt_bn_mul_limbs_fn g_bn_mul_limbs = umskt_bn_mul_limbs_mul64;
+#elif UMSKT_LIMB16
+static umskt_bn_mul_limbs_fn g_bn_mul_limbs = umskt_bn_mul_limbs_mul16;
 #else
 static umskt_bn_mul_limbs_fn g_bn_mul_limbs = umskt_bn_mul_limbs_scalar;
 #endif
@@ -32,7 +39,8 @@ static int g_bn_dispatch_ready = 0;
  * The order of preference is AVX2, then SSE2, then portable C. On 64-bit
  * processors (UMSKT_NATIVE_MUL128) the limb multiplication always uses the
  * 64-bit kernel: umskt_bench shows that it is about 2 times faster than
- * the AVX2 and scalar kernels, which have the same speed.
+ * the AVX2 and scalar kernels, which have the same speed. On 16-bit
+ * processors (UMSKT_LIMB16) all kernels use 16-bit limbs.
  * The function does nothing on the second and later calls.
  */
 void umskt_bn_dispatch_init(void) {
@@ -497,7 +505,7 @@ int BN_mul_word(BIGNUM *a, BN_ULONG w) {
         return BN_zero(a);
     }
     for (i = 0; i < a->top; i++) {
-        u64 prod = (u64)a->d[i] * w + carry;
+        u64 prod = umskt::mul32x32(a->d[i], w) + carry;
         a->d[i] = (u32)prod;
         carry = (u32)(prod >> 32);
     }
@@ -618,22 +626,6 @@ static int bn_mul(BIGNUM *r, const BIGNUM *a, const BIGNUM *b) {
     return 1;
 }
 
-/**
- * Count the leading zero bits of a nonzero 32-bit limb.
- *
- * @param x The limb. It must not be 0.
- * @return The number of zero bits above the highest set bit (0 to 31).
- */
-static int bn_clz32(u32 x) {
-    int n = 0;
-    if ((x & 0xFFFF0000u) == 0) { n += 16; x <<= 16; }
-    if ((x & 0xFF000000u) == 0) { n += 8; x <<= 8; }
-    if ((x & 0xF0000000u) == 0) { n += 4; x <<= 4; }
-    if ((x & 0xC0000000u) == 0) { n += 2; x <<= 2; }
-    if ((x & 0x80000000u) == 0) { n += 1; }
-    return n;
-}
-
 /** The limb count that bn_mod keeps on the stack. Larger values use malloc. */
 #define BN_MOD_STACK_LIMBS 72
 
@@ -662,8 +654,10 @@ static int bn_cmp_limbs(const u32 *a, int an, const u32 *b, int bn) {
 /**
  * Find the remainder of a magnitude given as limbs: r = a mod m.
  *
- * The function uses long division with one 32-bit limb of the quotient for
- * each step (Knuth, TAOCP vol. 2, 4.3.1, algorithm D). The quotient is not
+ * The function uses long division with one limb of the quotient for each
+ * step (Knuth, TAOCP vol. 2, 4.3.1, algorithm D; bnlimbs::mod_core). The
+ * limbs have 64 bits on 64-bit processors, 16 bits on 16-bit processors
+ * and 32 bits on other processors. The quotient is not
  * kept. The result is positive. The function does not allocate memory for
  * numbers of up to BN_MOD_STACK_LIMBS limbs.
  *
@@ -684,9 +678,7 @@ static int bn_mod_limbs(BIGNUM *r, const u32 *a, int len, const BIGNUM *m) {
     u32 *un;
     u32 *vn;
     int n = m->top;
-    int s;
     int i;
-    int j;
     while (len > 0 && a[len - 1] == 0) {
         len--;
     }
@@ -714,23 +706,15 @@ static int bn_mod_limbs(BIGNUM *r, const u32 *a, int len, const BIGNUM *m) {
     }
     r->neg = 0;
 
-    // One-limb divisor: a simple 64 by 32 bit division per limb.
-    if (n == 1) {
-        u64 rem = 0;
-        u32 v = m->d[0];
-        for (i = len - 1; i >= 0; i--) {
-            rem = ((rem << 32) | a[i]) % v;
-        }
-        r->d[0] = (u32)rem;
-        r->top = 1;
-        bn_fix_top(r);
-        return 1;
-    }
-
-#if UMSKT_NATIVE_MUL128
-    // 64-bit processors: the same division with 64-bit limbs.
+#if UMSKT_NATIVE_MUL128 || UMSKT_LIMB16
+    // 64-bit processors: the same division with 64-bit limbs. 16-bit
+    // processors: with 16-bit limbs.
     if (len <= BN_MOD_STACK_LIMBS) {
+#if UMSKT_NATIVE_MUL128
         umskt_bn_mod_limbs_mul64(r->d, a, len, m->d, n);
+#else
+        umskt_bn_mod_limbs_mul16(r->d, a, len, m->d, n);
+#endif
         r->top = n;
         bn_fix_top(r);
         return 1;
@@ -747,79 +731,9 @@ static int bn_mod_limbs(BIGNUM *r, const u32 *a, int len, const BIGNUM *m) {
         un = heap_buf;
     }
     vn = un + len + 1;
-
-    // D1: normalize, so that the top bit of the divisor is set.
-    s = bn_clz32(m->d[n - 1]);
-    if (s == 0) {
-        for (i = 0; i < n; i++) {
-            vn[i] = m->d[i];
-        }
-        for (i = 0; i < len; i++) {
-            un[i] = a[i];
-        }
-        un[len] = 0;
-    } else {
-        for (i = n - 1; i > 0; i--) {
-            vn[i] = (m->d[i] << s) | (m->d[i - 1] >> (32 - s));
-        }
-        vn[0] = m->d[0] << s;
-        un[len] = a[len - 1] >> (32 - s);
-        for (i = len - 1; i > 0; i--) {
-            un[i] = (a[i] << s) | (a[i - 1] >> (32 - s));
-        }
-        un[0] = a[0] << s;
-    }
-
-    // D2 to D7: one quotient limb for each step.
-    for (j = len - n; j >= 0; j--) {
-        const u64 base = 0x100000000ull;
-        u64 num = ((u64)un[j + n] << 32) | un[j + n - 1];
-        u64 qhat = num / vn[n - 1];
-        u64 rhat = num % vn[n - 1];
-        s64 k;
-        s64 t;
-
-        // D3: correct the estimate. It is at most 2 too large.
-        while (qhat >= base || qhat * vn[n - 2] > ((rhat << 32) | un[j + n - 2])) {
-            qhat--;
-            rhat += vn[n - 1];
-            if (rhat >= base) {
-                break;
-            }
-        }
-
-        // D4: multiply and subtract.
-        k = 0;
-        for (i = 0; i < n; i++) {
-            u64 p = qhat * vn[i];
-            t = (s64)un[i + j] - k - (s64)(p & 0xFFFFFFFFull);
-            un[i + j] = (u32)t;
-            k = (s64)(p >> 32) - (t >> 32);
-        }
-        t = (s64)un[j + n] - k;
-        un[j + n] = (u32)t;
-
-        // D6: add back if the estimate was 1 too large (rare).
-        if (t < 0) {
-            u64 c = 0;
-            for (i = 0; i < n; i++) {
-                u64 sum = (u64)un[i + j] + vn[i] + c;
-                un[i + j] = (u32)sum;
-                c = sum >> 32;
-            }
-            un[j + n] += (u32)c;
-        }
-    }
-
-    // D8: the remainder is un[0..n-1], shifted back.
-    if (s == 0) {
-        for (i = 0; i < n; i++) {
-            r->d[i] = un[i];
-        }
-    } else {
-        for (i = 0; i < n; i++) {
-            r->d[i] = (un[i] >> s) | (un[i + 1] << (32 - s));
-        }
+    bnlimbs::mod_core<u32>(un, vn, a, len, m->d, n);
+    for (i = 0; i < n; i++) {
+        r->d[i] = un[i];
     }
     r->top = n;
     bn_fix_top(r);
@@ -1063,7 +977,7 @@ int BN_mod_mul_word(BIGNUM *r, const BIGNUM *a, BN_ULONG w, const BIGNUM *m) {
         return ok;
     }
     for (i = 0; i < a->top; i++) {
-        carry += (u64)a->d[i] * w;
+        carry += umskt::mul32x32(a->d[i], w);
         limbs[i] = (u32)carry;
         carry >>= 32;
     }
