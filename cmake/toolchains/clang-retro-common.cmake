@@ -59,7 +59,7 @@ set(CMAKE_RANLIB "${CLANG_RETRO_ROOT}/bin/llvm-ranlib${UMSKT_EXE_SUFFIX}" CACHE 
 set(CMAKE_OBJDUMP "${CLANG_RETRO_ROOT}/bin/llvm-objdump${UMSKT_EXE_SUFFIX}" CACHE FILEPATH "Objdump")
 
 # UMSKT_CLANG_RETRO_FLAGS replaces the --config option when a toolchain
-# file needs a target that has no clang-retro configuration file.
+# file needs more options than its configuration file has.
 if (UMSKT_CLANG_RETRO_FLAGS)
     set(UMSKT_CLANG_RETRO_DRIVER_FLAGS "${UMSKT_CLANG_RETRO_FLAGS}")
 else()
