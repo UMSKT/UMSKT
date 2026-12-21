@@ -12,7 +12,7 @@ LLVM (clang) is the first-party compiler of UMSKT. The CI workflows build each t
 | macOS x86_64 and arm64 | Apple clang | macOS | None |
 | FreeBSD x86 (3.0 and later, static) | clang-retro, sysroot `i386-unknown-freebsd` | Linux x86_64 | `cmake/toolchains/clang-retro-freebsd.cmake` |
 | Windows x86 (95, 98, ME, NT 4.0 and later) | clang-retro, sysroot `win9x-msvcrt` | Linux x86_64, or Windows with the clang-retro Windows package | `cmake/toolchains/clang-retro-win-x86.cmake` |
-| Windows x64 (XP x64, Server 2003 x64 and later) | clang-retro, sysroot `win-vista-x64` | Same as Windows x86 | `cmake/toolchains/clang-retro-win-x64.cmake` |
+| Windows x64 (XP x64, Server 2003 x64 and later) | clang-retro, sysroot `winxp-x64` | Same as Windows x86 | `cmake/toolchains/clang-retro-win-x64.cmake` |
 | Windows ARM64 | clang-cl (Visual Studio ClangCL toolset) | Windows | None |
 | MS-DOS (i386, DOS/32A stub) | clang-retro, sysroot `i386-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos32.cmake` |
 | MS-DOS (8086 real mode) | clang-retro, sysroot `i8086-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos16.cmake` |
@@ -75,7 +75,7 @@ clang-retro is an LLVM toolchain for old platforms. Its home page is <https://cl
    curl -fsSL https://clang-retro.github.io/install.sh | sh -s -- win32 dos
    ```
 
-   The script puts the files in `~/.local/opt/clang-retro`. If you run it as `root`, it uses `/opt/clang-retro`. The script checks each file against the `SHA256SUMS` file of the release.
+   The script puts the files in `~/.local/opt/clang-retro`. If you run it as `root`, it uses `/opt/clang-retro`. The compiler comes from the [toolchain release](https://github.com/clang-retro/toolchain/releases). Each sysroot comes from the release of the SDK that owns it, for example `win32-sdk`. The script checks each file against the `SHA256SUMS` file of its release.
 3. Optional: to use a release other than `nightly`, add `-t TAG` after `sh -s --`.
 
 The toolchain files find clang-retro in this order:
@@ -85,7 +85,7 @@ The toolchain files find clang-retro in this order:
 3. The folder of the first `clang` on `PATH`, if a clang-retro configuration file is next to it.
 4. `~/.local/opt/clang-retro`, then `/opt/clang-retro`.
 
-On Windows, download `clang-retro-windows-x86_64.zip` from the [dos-sdk releases](https://github.com/clang-retro/dos-sdk/releases), extract it, and set `CLANG_RETRO_ROOT` to its folder.
+On Windows, download `clang-retro-windows-x86_64.zip` from the [toolchain releases](https://github.com/clang-retro/toolchain/releases), extract it, and set `CLANG_RETRO_ROOT` to its folder.
 
 ## Windows x86 and x64 build
 
@@ -108,7 +108,7 @@ The program is `build-win-x86/umskt.exe`.
 
 ### Notes
 
-- clang-retro has no configuration file for x64 XP. The x64 toolchain file uses the `win-vista-x64` sysroot with the target `x86_64-pc-windows5.2-gnu`. The baseline check makes sure that the result agrees with XP x64.
+- The x64 toolchain file uses the `winxp-x64.cfg` configuration file and the `winxp-x64` sysroot. If CMake cannot find `winxp-x64.cfg`, install the current clang-retro release again. The baseline check makes sure that the result agrees with XP x64.
 - The mingw-w64 headers of clang-retro declare `strchr` with C++ overloads and map `snprintf` to `__mingw_snprintf`. `crt_win32.cpp` agrees with these headers.
 - lld does not support `--defsym`. CMake gives `--defsym` only to GNU ld.
 
@@ -161,7 +161,7 @@ docker run --rm -v "$PWD:/src" ghcr.io/clang-retro/toolchain sh -c \
   'cmake -S . -B build-dos -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang-retro-dos32.cmake && cmake --build build-dos'
 ```
 
-The images do not always include CMake. If CMake is not in the image, install it first.
+The images include CMake, `make` and Ninja.
 
 ## Version
 
