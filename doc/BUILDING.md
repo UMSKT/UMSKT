@@ -14,6 +14,7 @@ LLVM (clang) is the first-party compiler of UMSKT. The CI workflows build each t
 | Windows x86 (95, 98, ME, NT 4.0 and later) | clang-retro, sysroot `win9x-msvcrt` | Linux x86_64, or Windows with the clang-retro Windows package | `cmake/toolchains/clang-retro-win-x86.cmake` |
 | Windows x64 (XP x64, Server 2003 x64 and later) | clang-retro, sysroot `winxp-x64` | Same as Windows x86 | `cmake/toolchains/clang-retro-win-x64.cmake` |
 | Windows ARM64 | clang-cl (Visual Studio ClangCL toolset) | Windows | None |
+| Termux (ARMv7 and ARM64, Android 7.0 and later) | Android NDK clang | Linux, macOS, Windows or Termux | Android NDK `android.toolchain.cmake` |
 | MS-DOS (i386, DOS/32A stub) | clang-retro, sysroot `i386-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos32.cmake` |
 | MS-DOS (8086 real mode) | clang-retro, sysroot `i8086-msdos` | Same as Windows x86 | `cmake/toolchains/clang-retro-dos16.cmake` |
 | Emscripten | emsdk | All | The emsdk toolchain file |
@@ -52,6 +53,32 @@ To run the program on Linux x86, build `bsdrun` from clang-retro:
 ```sh
 cc -O2 -o bsdrun "$CLANG_RETRO_ROOT/share/clang-retro/bsdrun.c"
 ./bsdrun build-freebsd/umskt -l
+```
+
+## Termux build
+
+The Termux programs are Android programs. The Termux workflow
+(`.github/workflows/termux.yml`) cross-compiles them directly with the Android
+NDK, without Docker or QEMU. Build for `armeabi-v7a` (ARMv7) and `arm64-v8a`
+(64-bit ARMv8) with `ANDROID_PLATFORM=android-24` (Android 7.0) and
+`ANDROID_STL=c++_static`. The static C++ runtime leaves only Android system
+libraries as dependencies.
+
+```sh
+cmake -S . -B build-termux \
+      -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+      -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+      -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build build-termux --parallel
+```
+
+Use `-DANDROID_ABI=armeabi-v7a` for ARMv7. On Termux itself, the system clang
+and CMake can also build the program natively after `pkg install clang cmake`:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
 ```
 
 ## Windows ARM64 build

@@ -126,8 +126,15 @@ jobs:
     with:
       version_suffix: ${{ needs.prepare.outputs.suffix }}
 
+  termux:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    uses: ./.github/workflows/termux.yml
+    with:
+      version_suffix: ${{ needs.prepare.outputs.suffix }}
+
   publish:
-    needs: [ prepare, linux, macos, freebsd, windows, windows-arm, dos ]
+    needs: [ prepare, linux, macos, freebsd, windows, windows-arm, dos, termux ]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Source Tree

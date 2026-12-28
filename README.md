@@ -64,6 +64,10 @@
 * modern ARM, x86, or x86_64 processor
 * Latest version of your Linux distro
 
+#### Termux
+* Android 7.0 or later
+* ARMv7 or ARM64 (arm64-v8a) processor
+
 ------
 
 ### **Usage**
@@ -81,6 +85,8 @@
 | FreeBSD x86 | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-FreeBSD-x86.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-FreeBSD-x86.zip) |
 | MS-DOS (x86-32) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-DOS-x86.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-DOS-x86.zip) |
 | MS-DOS (x86-16) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-DOS-8086.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-DOS-8086.zip) |
+| Termux (ARMv7) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-Termux-armv7.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-Termux-armv7.zip) |
+| Termux (ARM64) | [Latest release](https://github.com/UMSKT/UMSKT/releases/latest) | [UMSKT-Termux-aarch64.zip](https://github.com/UMSKT/UMSKT/releases/download/nightly/UMSKT-Termux-aarch64.zip) |
 
 > [!IMPORTANT]
 > Before continuing, please ensure you have the `umskt` executable extracted and on UNIX-like systems, have execution permissions (`chmod +x umskt`).

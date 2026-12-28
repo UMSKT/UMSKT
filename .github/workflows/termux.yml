@@ -1,0 +1,95 @@
+# This file is a part of the UMSKT Project
+#
+# Copyleft (C) 2019-2026 UMSKT Contributors (et.al.)
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Termux packages are Android programs. The Android NDK cross-compiler builds
+# them directly on the Linux runner, without Docker or emulation. The build
+# uses the Bionic C library and static libc++, so the program needs only the
+# Android system libraries that Termux already has.
+
+name: Termux
+
+on:
+  push:
+    branches: [ "*" ]
+    paths-ignore: [ '**.md', 'doc/**', '.idea/**'] # If only these files are edited, skip
+  pull_request:
+    branches: [ "*" ]
+    paths-ignore: [ '**.md', 'doc/**', '.idea/**']
+  workflow_dispatch:
+  # The release workflow (release.yml) calls this workflow with a version suffix.
+  workflow_call:
+    inputs:
+      version_suffix:
+        description: Suffix of the version string, for example -beta
+        type: string
+        default: ""
+
+jobs:
+  build:
+    name: Build (Termux ${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Termux supports Android 7.0 (API 24) and later.
+          - arch: armv7
+            abi: armeabi-v7a
+            machine: ARM
+            linker: linker
+          - arch: aarch64
+            abi: arm64-v8a
+            machine: AArch64
+            linker: linker64
+    steps:
+      - name: Checkout Source Tree
+        uses: actions/checkout@v7
+
+      - name: Locate the Android NDK
+        run: |
+          ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}}"
+          test -f "$ndk/build/cmake/android.toolchain.cmake" || {
+            echo "The runner image has no Android NDK" >&2
+            exit 1
+          }
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version | head -n 1
+
+      - name: Configure and build UMSKT
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=${{ matrix.abi }} \
+            -DANDROID_PLATFORM=android-24 \
+            -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DUMSKT_VERSION_SUFFIX="${{ inputs.version_suffix }}"
+          cmake --build build --parallel
+          file build/umskt
+
+      # The runner cannot run Android binaries, so check the ELF metadata:
+      # the ARM architecture, the Android linker, and only shared libraries
+      # that Android itself provides.
+      - name: Check the Termux binary
+        run: |
+          readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          "$readelf" -h build/umskt | grep -q "Machine:.*${{ matrix.machine }}"
+          "$readelf" -l build/umskt | grep -q "Requesting program interpreter: /system/bin/${{ matrix.linker }}"
+          deps=$("$readelf" -d build/umskt | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p')
+          echo "Shared library dependencies:"
+          echo "$deps"
+          for lib in $deps; do
+            case "$lib" in
+              libc.so|libm.so|libdl.so|liblog.so) ;;
+              *) echo "Unexpected shared library dependency: $lib" >&2; exit 1 ;;
+            esac
+          done
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: UMSKT-Termux-${{ matrix.arch }}
+          path: build/umskt
